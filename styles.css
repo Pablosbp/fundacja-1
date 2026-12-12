@@ -162,3 +162,4 @@ dialog::backdrop{background:#000c}
  .s-photo{aspect-ratio:11/7}.s-info{padding-top:34px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+@media(min-width:900px) and (max-width:1099px){.wrap.top{padding:0 20px}#nav{gap:0}#nav a{font-size:13px;padding:0 8px}#nav .help{margin-left:6px;padding:0 14px}.top .brand{font-size:20px}.top .logo{width:64px}}
