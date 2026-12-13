@@ -1,7 +1,10 @@
 # Street Angel
 
-Strona główna projektu Street Angel (HTML, CSS, JS). Otwórz index.html w przeglądarce.
+Strona projektu Street Angel (HTML, CSS, JS).
 
-- Historie, kwoty i postępy to dane demonstracyjne.
-- Zdjęcia w images/ to tymczasowe wycięcia z makiet; przed publikacją należy je zastąpić oryginałami.
-- Formularze i wpłaty nie są jeszcze aktywne.
+- index.html: strona główna
+- historia.html: przykładowa historia ze zbiórką (dane demonstracyjne, bez wpłat)
+- konto.html: rejestracja, logowanie, zgłoszenie i panel (Supabase)
+- supabase/: tabele i reguły dostępu; schema.sql uruchamia się raz w SQL Editor
+
+Zdjęcia w images/ to tymczasowe wycięcia z makiet; przed startem należy je zastąpić oryginałami. Przed przyjmowaniem prawdziwych danych potrzebne są regulamin i polityka prywatności.

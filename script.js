@@ -5,7 +5,7 @@ burger.addEventListener('click', () => setMenu(!nav.classList.contains('on')));
 nav.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
 addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
 
-const info = $('#info'), story = $('#story');
+const info = $('#info');
 const texts = {
   join: ['Zostań Aniołem', 'Zapisy dla wolontariuszy są w przygotowaniu.'],
   report: ['Zgłoś osobę potrzebującą', 'Formularz zgłoszeń nie jest jeszcze aktywny. Jeśli czyjeś życie lub zdrowie jest zagrożone, zadzwoń pod numer 112.'],
@@ -17,25 +17,6 @@ $$('[data-dialog]').forEach(b => b.addEventListener('click', () => {
   info.showModal();
 }));
 $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
-
-/* widok historii (dane demonstracyjne) */
-const data = [
-  ['nadia', 'Rodzina', 'Mała Nadia i jej mama', 'Razem możemy więcej...', 'Nadia ma tylko 6 lat. Jej mama samotnie walczy o lepsze jutro dla córki. Liczy się każda pomoc, ciepło i spokój.', '8 500 zł', 65, 'Pomóż tej rodzinie'],
-  ['jan', 'Senior', 'Pan Jan – samotność', 'Nie zostawiajmy go samego...', 'Pan Jan od dawna mieszka sam. Potrzebuje rozmowy, pomocy w zakupach i kogoś, kto o nim pamięta.', '3 000 zł', 40, 'Pomóż panu Janowi'],
-  ['rodzina', 'Rodzina', 'Nowy start dla rodziny', 'Rodzina zasługuje na lepsze jutro...', 'Po trudnym czasie ta rodzina próbuje stanąć na nogi. Potrzebuje wsparcia na początek nowej drogi.', '6 000 zł', 25, 'Pomóż tej rodzinie']
-];
-let current = 0;
-function show(i) {
-  current = (i + data.length) % data.length;
-  const [img, cat, title, lead, text, need, pct, btn] = data[current];
-  $('#sp').src = $$('.card img')[0].closest('.carousel').querySelector(`[data-story="${current}"]`).closest('.card').querySelector('img').src;
-  $('#sc').textContent = cat; $('#st').textContent = title; $('#sl').textContent = lead; $('#sx').textContent = text;
-  $('#sn').textContent = need; $('#sb').style.width = pct + '%'; $('#spc').textContent = pct + '%'; $('#sbt').textContent = btn;
-  $$('[data-go]').forEach((t, n) => t.setAttribute('aria-current', n === current));
-}
-$$('[data-story]').forEach(b => b.addEventListener('click', () => { show(+b.dataset.story); story.showModal(); }));
-$$('[data-go]').forEach(b => b.addEventListener('click', () => show(+b.dataset.go)));
-$$('[data-step]').forEach(b => b.addEventListener('click', () => show(current + +b.dataset.step)));
 
 /* karuzela: telefon przewija, komputer zmienia kolejność */
 const track = $('.carousel'), cards = $$('.card'), wide = matchMedia('(min-width:900px)'), dots = $('.dots');

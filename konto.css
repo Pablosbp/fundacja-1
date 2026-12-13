@@ -23,3 +23,4 @@ small{font-weight:400;color:var(--muted)}
 .list p{color:var(--muted)}.list .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.list .state{color:var(--o);font-weight:700;margin-top:8px}
 .demo-tag{font-size:12px;color:var(--o);font-weight:700}
 @media(min-width:640px){form{grid-template-columns:1fr 1fr}form>.full,form>.check,form>.btn,form>.done,form>.hint{grid-column:1/-1}#logowanie form{grid-template-columns:1fr;max-width:420px;margin:0 auto}}
+.roles button[hidden]{display:none}#lists h2{margin:18px 0 10px}button:disabled{opacity:.6;cursor:wait}.list p{overflow-wrap:anywhere}

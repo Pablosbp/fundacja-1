@@ -14,12 +14,12 @@
 <path fill="#fff" d="M128 8c-8 14-24 18-38 20-8 1-12 5-13 10l22-4c-7 7-14 9-24 10l-2 7 17-3c-6 7-13 9-21 10l-3 8c3-18-4-22 2-32 8-14 36-12 60-26z"/>
 <ellipse cx="65" cy="11" rx="16" ry="6" fill="none" stroke="#ff9d0a" stroke-width="4"/></symbol><symbol id="clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H6v17h12v-8M15 4h3v3M9 3h6v3H9zM9 10h5M9 14h3M9 17h4M20.5 7.5l-6 7-.5 2.500 2.300-1 6-7z"/></symbol><symbol id="shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z"/><path d="M8 12l3 3 5-6"/></symbol><symbol id="people" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><path d="M7 19c0-3.500 2-5.500 5-5.500s5 2 5 5.500z"/><circle cx="5" cy="10" r="2"/><circle cx="19" cy="10" r="2"/><path d="M5 19H2c0-3 1.300-4.500 3.500-4.500M19 19h3c0-3-1.300-4.500-3.500-4.500"/></symbol><symbol id="heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 9 2.4C21 15 12 20.5 12 20.5z"/></symbol><symbol id="heart-f" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6.4a4.8 4.8 0 0 1 9 2.4C21 15 12 20.5 12 20.5z"/></symbol><symbol id="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></symbol><symbol id="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 6l-6 6 6 6"/></symbol><symbol id="prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol><symbol id="menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></symbol><symbol id="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="fb" viewBox="0 0 24 24"><path fill="#fff" d="M12 1a11 11 0 0 0-1.700 21.900V15H7.500v-3h2.800V9.700c0-2.800 1.700-4.300 4.200-4.300l2.500.2v2.800H15.300c-1.400 0-1.800.8-1.800 1.700V12h3.100l-.5 3h-2.600v7.900A11 11 0 0 0 12 1z"/></symbol><symbol id="yt" viewBox="0 0 24 24"><rect x="1" y="4.500" width="22" height="15" rx="4.500" fill="#fff"/><path fill="#0a0f18" d="M10 8.500l6 3.500-6 3.500z"/></symbol><symbol id="ig" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5" stroke="#fff"/><circle cx="12" cy="12" r="4" stroke="#fff"/><circle cx="17" cy="7" r=".7" stroke="#fff"/></symbol></svg>
 <header class="wrap top"><a class="brand" href="index.html" aria-label="Street Angel – strona główna"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>STREET<b>ANGEL</b></span></a><a class="btn line small" href="index.html">Strona główna</a></header>
-<p class="notice">Makieta: dane nie są zapisywane ani wysyłane. Nie wpisuj prawdziwych danych.</p>
+<p class="notice">Wersja testowa: dane są zapisywane w bazie. Do czasu publikacji regulaminu i polityki prywatności wpisuj tylko dane testowe.</p>
 <main class="wrap">
 <nav class="tabs" aria-label="Konto"><a href="#rejestracja">Rejestracja</a><a href="#logowanie">Logowanie</a><a href="#zgloszenie">Zgłoszenie</a><a href="#panel">Panel</a></nav>
 
 <section class="view" id="rejestracja"><h1>Zostań <em>Aniołem</em></h1><p class="intro">Załóż konto wolontariusza. Administrator zatwierdzi je przed pierwszym zadaniem.</p>
-<form data-done="W gotowej stronie konto trafiłoby teraz do zatwierdzenia przez administratora.">
+<form id="f-rejestracja">
 <label>Imię<input name="imie" type="text" required autocomplete="given-name"></label><label>Nazwisko<input name="nazwisko" type="text" required autocomplete="family-name"></label>
 <label>E-mail<input name="email" type="email" required autocomplete="email"></label><label>Telefon<input name="telefon" type="tel" required autocomplete="tel"></label>
 <label>Miejscowość<input name="miasto" type="text" required></label>
@@ -28,11 +28,11 @@
 <button class="btn solid">Załóż konto →</button><p class="done" role="status"></p></form></section>
 
 <section class="view" id="logowanie"><h1>Zaloguj <em>się</em></h1><p class="intro">Dla Aniołów i administratora.</p>
-<form data-go="panel"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Hasło<input name="haslo" type="password" required autocomplete="current-password"></label>
-<button class="btn solid">Zaloguj →</button><p class="hint">Nie masz konta? <a href="#rejestracja">Zarejestruj się</a></p></form></section>
+<form id="f-logowanie"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Hasło<input name="haslo" type="password" required autocomplete="current-password"></label>
+<button class="btn solid">Zaloguj →</button><p class="done" role="status"></p><p class="hint">Nie masz konta? <a href="#rejestracja">Zarejestruj się</a></p></form></section>
 
 <section class="view" id="zgloszenie"><h1>Zgłoś <em>osobę</em></h1><p class="intro">Konto nie jest potrzebne. Jeśli czyjeś życie lub zdrowie jest zagrożone, zadzwoń pod <a href="tel:112"><b>112</b></a>.</p>
-<form data-done="W gotowej stronie zgłoszenie trafiłoby teraz do weryfikacji przez Anioła.">
+<form id="f-zgloszenie">
 <label>Twoje imię<input name="imie" type="text" required></label><label>Twój telefon lub e-mail<input name="kontakt" type="text" required></label>
 <label>Gdzie można spotkać tę osobę?<input name="miejsce" type="text" required></label>
 <label>Jakiej pomocy potrzebuje?<select name="rodzaj" required><option value="">Wybierz</option><option>Żywność</option><option>Ubrania</option><option>Schronienie</option><option>Rozmowa i towarzystwo</option><option>Inne</option></select></label>
@@ -41,9 +41,11 @@
 <button class="btn solid">Wyślij zgłoszenie →</button><p class="done" role="status"></p></form></section>
 
 <section class="view" id="panel"><h1>Panel <em>Street Angel</em></h1>
-<div class="roles" role="group" aria-label="Widok roli"><button data-role="aniol" aria-pressed="true">Anioł</button><button data-role="admin" aria-pressed="false">Administrator</button></div>
-<div class="stats"></div><h2></h2><ul class="list"></ul></section>
+<p class="intro" id="who" role="status">Sprawdzam logowanie...</p>
+<div class="roles"><button id="refresh" hidden>Odśwież</button><button id="logout" hidden>Wyloguj</button></div>
+<div id="lists"></div></section>
 </main>
+<script src="supabase.js"></script>
 <script src="konto.js"></script>
 </body>
 </html>
