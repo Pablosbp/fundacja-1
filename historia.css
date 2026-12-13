@@ -34,3 +34,8 @@ article p,#text{color:var(--muted);font-size:16.5px;line-height:1.6}#text p{marg
 .helper p{margin-right:auto;min-width:0;line-height:1.15;font-size:15px;color:#fff}.helper small{display:block;color:var(--o);font-size:11px}
 .helper .avatar{width:42px;height:42px}.helper .avatar svg{width:34px;height:20px}
 @media(max-width:380px){.helper{gap:5px}.helper .btn{padding:6px 10px}.helper .jump svg{display:none}}
+.page [hidden],.angelbar[hidden],#jump[hidden]{display:none!important}
+.cover-box{position:relative}.no-photo-big{display:grid;place-content:center;justify-items:center;gap:10px;background:radial-gradient(circle at 50% 40%,#ff9d0a33,#0b1320 65%);color:var(--muted)}.no-photo-big svg{width:170px;height:92px;opacity:.7}
+#state .state-bar{font-size:16px;text-align:center;padding:7px}
+#be-angel{margin-top:18px}#ds{color:var(--o);font-weight:700;margin-top:-8px}#ds:empty{display:none}
+.others a{display:grid;gap:4px;padding:10px 12px}.others .state-bar{justify-self:start;margin:0}

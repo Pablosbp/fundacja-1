@@ -1,20 +1,9 @@
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const data = {
-  nadia: { title: 'Mała Nadia i jej mama', cat: 'Rodzina', lead: 'Razem możemy więcej...', angel: 'Kasia', goal: 8500, raised: 5525, donors: 47, btn: 'Pomóż tej rodzinie',
-    text: ['Nadia ma 6 lat i nie rozstaje się ze swoim misiem. Mieszka z mamą w wynajętym pokoju na skraju miasta.', 'Mama Nadii straciła pracę i od kilku miesięcy trudno jej opłacić czynsz i rachunki. Szuka nowego zajęcia, ale potrzebuje czasu.', 'Chcemy pomóc im przetrwać zimę w ciepłym domu, żeby Nadia mogła spokojnie chodzić do szkoły.'],
-    budget: [['Czynsz na trzy miesiące', 4500], ['Ogrzewanie i prąd', 1500], ['Ubrania i wyprawka szkolna', 1500], ['Żywność', 1000]] },
-  jan: { title: 'Pan Jan – samotność', cat: 'Senior', lead: 'Nie zostawiajmy go samego...', angel: 'Tomek', goal: 3000, raised: 1200, donors: 19, btn: 'Pomóż panu Janowi',
-    text: ['Pan Jan od wielu lat mieszka sam. Zimą rzadko wychodzi z domu, bo schody są dla niego coraz trudniejsze.', 'Najbardziej brakuje mu rozmowy. Potrzebuje też pomocy w zakupach i drobnych naprawach w mieszkaniu.'],
-    budget: [['Zakupy na trzy miesiące', 1500], ['Ciepła odzież i koc', 700], ['Drobne naprawy', 800]] },
-  rodzina: { title: 'Nowy start dla rodziny', cat: 'Rodzina', lead: 'Rodzina zasługuje na lepsze jutro...', angel: 'Magda', goal: 6000, raised: 1500, donors: 12, btn: 'Pomóż tej rodzinie',
-    text: ['Ta rodzina po trudnym roku przeprowadza się do nowego mieszkania. Na początek nie mają prawie nic.', 'Rodzice pracują, ale pierwsze koszty są dla nich za duże. Pomoc na starcie pozwoli im stanąć na nogi.'],
-    budget: [['Kaucja za mieszkanie', 3000], ['Łóżka i podstawowe meble', 2000], ['Potrzeby szkolne dzieci', 1000]] }
-};
 const zl = n => n.toLocaleString('pl-PL') + ' zł';
-let key, amount = 50;
+let list = [], story, amount = 50;
+
 function preview() {
-  const d = data[key];
-  $('#pay span').textContent = amount > 0 ? `${d.btn}: ${zl(amount)}` : d.btn;
+  $('#pay span').textContent = amount > 0 ? `Wpłać ${zl(amount)}` : 'Wpłać';
   $('#result').textContent = '';
 }
 function pick(a) {
@@ -23,39 +12,62 @@ function pick(a) {
   preview();
 }
 function show() {
-  const h = location.hash.slice(1);
-  if (h === 'zbiorka' && key) return;
-  key = data[h] ? h : 'nadia';
-  const d = data[key], pct = Math.round(d.raised / d.goal * 100);
-  document.title = d.title + ' – Street Angel';
-  $('#cover').src = `images/story-${key}.webp`;
-  $('#title').textContent = d.title; $('#cat').textContent = d.cat; $('#lead').textContent = d.lead; $$('.angel-name').forEach(n => n.textContent = d.angel);
-  $('#text').replaceChildren(...d.text.map(t => Object.assign(document.createElement('p'), { textContent: t })));
-  $('#budget').innerHTML = d.budget.map(([n, v]) => `<li><span>${n}</span><b>${zl(v)}</b></li>`).join('');
-  $('#raised').textContent = zl(d.raised); $('#goal').textContent = zl(d.goal);
-  $('#fill').style.width = pct + '%'; $('.bar').setAttribute('aria-valuenow', pct);
-  $('#pct').textContent = pct + '% celu'; $('#donors').textContent = d.donors + ' wpłat (przykład)';
-  $('#others').innerHTML = Object.entries(data).filter(([k]) => k !== key)
-    .map(([k, v]) => `<a href="#${k}"><img src="images/story-${k}.webp" alt="">${v.title}</a>`).join('');
-  $('#own').value = '';
-  $('#be-angel').dataset.story = key;
-  pick(50);
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h === 'zbiorka' && story) return;
+  story = list.find(s => s.slug === h) || list[0];
+  if (!story) { $('#title').textContent = 'Nie ma jeszcze historii.'; return; }
+  const s = story, verified = s.status === 'zweryfikowana', image = verified && /^images\/[\w-]+\.webp$/.test(s.image || '') ? s.image : null;
+  document.title = s.title + ' – Street Angel';
+  $('#state').replaceChildren(statusBar(s.status));
+  $('#cover').hidden = !image; $('#nophoto').hidden = !!image;
+  if (image) $('#cover').src = image;
+  $('#nophoto span').textContent = verified ? 'Brak zdjęcia' : 'Zdjęcie pojawi się po weryfikacji';
+  $('#cat').textContent = s.category; $('#demo').hidden = !s.demo;
+  $('#title').textContent = s.title; $('#lead').textContent = s.lead || '';
+  const paragraphs = verified ? (s.description || '').split('\n') : ['Pełny opis i zbiórka pojawią się, gdy opiekun potwierdzi zgłoszenie, a administrator zatwierdzi jego raport.'];
+  $('#text').replaceChildren(...paragraphs.map(t => Object.assign(document.createElement('p'), { textContent: t })));
+  $('#be-angel').hidden = !!s.has_guardian; $('#be-angel').dataset.story = s.slug;
+  $('#angelbar').hidden = !s.has_guardian; $('#angel').textContent = s.guardian || 'Opiekun';
+  $('#jump').hidden = !verified;
+  $('#zbiorka').hidden = !verified;
+  if (verified) {
+    const pct = Math.min(100, Math.round(s.raised / s.goal * 100));
+    $('#raised').textContent = zl(s.raised); $('#goal').textContent = zl(s.goal);
+    $('#fill').style.width = pct + '%'; $('.bar').setAttribute('aria-valuenow', pct);
+    $('#pct').textContent = pct + '% celu';
+    const days = s.ends_on ? Math.ceil((new Date(s.ends_on + 'T23:59:59') - Date.now()) / 864e5) : null;
+    $('#ends').textContent = days === null ? '' : days > 0 ? `Koniec zbiórki za ${days} dni` : 'Zbiórka zakończona';
+    $('#own').value = ''; pick(50);
+  }
+  $('#others').replaceChildren(...list.filter(o => o.slug !== s.slug).map(o => {
+    const a = document.createElement('a');
+    a.href = '#' + encodeURIComponent(o.slug);
+    a.append(statusBar(o.status), o.title);
+    return a;
+  }));
   scrollTo(0, 0);
+}
+function open(title, text, extra = '') {
+  $('#dt').textContent = title; $('#dp').textContent = text; $('#ds').textContent = extra;
+  $('#info').showModal();
 }
 $$('[data-a]').forEach(b => b.addEventListener('click', () => { $('#own').value = ''; pick(+b.dataset.a); }));
 $('#own').addEventListener('input', e => pick(Math.min(100000, Math.floor(+e.target.value) || 0)));
 $('#pay').addEventListener('click', () => {
-  const d = data[key];
-  $('#result').textContent = amount > 0
-    ? `To tylko demo, nie pobraliśmy pieniędzy. Po wpłacie ${zl(amount)} zebrane byłoby ${zl(d.raised + amount)}.`
-    : 'Wpisz kwotę większą od zera.';
+  $('#result').textContent = amount > 0 ? 'Wpłaty nie są jeszcze uruchomione. Nie pobraliśmy pieniędzy.' : 'Wpisz kwotę większą od zera.';
 });
 $('#share').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(location.href); $('#result').textContent = 'Skopiowano adres. Inni otworzą go dopiero po publikacji strony.'; }
+  try { await navigator.clipboard.writeText(location.href); $('#result').textContent = 'Skopiowano link do historii.'; }
   catch { $('#result').textContent = 'Skopiuj adres z paska przeglądarki.'; }
 });
-$$('.jump').forEach(a => a.addEventListener('click', e => { e.preventDefault(); $('#zbiorka').scrollIntoView(); }));
-$$('.write').forEach(b => b.addEventListener('click', () => $('#info').showModal()));
+$('#jump').addEventListener('click', e => { e.preventDefault(); $('#zbiorka').scrollIntoView(); });
+$('#support').addEventListener('click', () => open('Wsparcie Anioła', 'Tutaj zobaczysz, jak pomaga i pracuje Opiekun.', STORY_STATUS[story.status].note));
+$('#write').addEventListener('click', () => open('Napisz do Anioła', 'Wiadomości do opiekuna są w przygotowaniu.'));
 $('#info-close').addEventListener('click', () => $('#info').close());
-addEventListener('hashchange', show);
-show();
+loadStories().then(({ stories, live }) => {
+  list = stories;
+  $('#notice').hidden = false;
+  $('#notice').textContent = live ? 'Wersja testowa. Wpłaty nie są uruchomione.' : 'Podgląd z danymi przykładowymi. Wpłaty nie są uruchomione.';
+  addEventListener('hashchange', show);
+  show();
+});

@@ -1,0 +1,178 @@
+-- Street Angel: cała baza w jednym pliku. Wklej w Supabase (SQL Editor) i kliknij Run.
+-- Można uruchomić także wtedy, gdy schema.sql i anioly.sql były już wykonane, i powtarzać.
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  imie text not null default '', nazwisko text not null default '',
+  telefon text not null default '', miasto text not null default '',
+  role text not null default 'aniol' check (role in ('aniol','admin')),
+  approved boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table if not exists public.reports (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  imie text not null check (char_length(imie) between 1 and 80),
+  kontakt text not null check (char_length(kontakt) between 3 and 120),
+  miejsce text not null check (char_length(miejsce) between 1 and 200),
+  rodzaj text not null check (char_length(rodzaj) between 1 and 60),
+  opis text not null check (char_length(opis) between 1 and 600),
+  status text not null default 'nowe' check (status in ('nowe','zweryfikowane','zatwierdzone','odrzucone')),
+  verified_by uuid references public.profiles(id) on delete set null
+);
+create table if not exists public.stories (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  slug text not null unique default 'h-' || substr(replace(gen_random_uuid()::text,'-',''),1,10),
+  public_title text not null check (char_length(public_title) between 1 and 80),
+  public_summary text not null check (char_length(public_summary) between 1 and 300),
+  title text not null check (char_length(title) between 1 and 100),
+  category text not null check (char_length(category) between 1 and 40),
+  lead text not null default '' check (char_length(lead) <= 200),
+  description text not null check (char_length(description) between 1 and 4000),
+  goal int not null check (goal between 1 and 10000000),
+  raised int not null default 0 check (raised >= 0),
+  ends_on date,
+  image text,
+  status text not null default 'niezweryfikowana' check (status in ('niezweryfikowana','oczekujaca','zweryfikowana')),
+  guardian_id uuid references public.profiles(id) on delete set null,
+  published boolean not null default true,
+  demo boolean not null default false
+);
+
+insert into public.stories (slug, public_title, public_summary, title, category, lead, description, goal, raised, ends_on, image, status, demo) values
+ ('nadia','Rodzina w potrzebie','Zgłoszenie dotyczące rodziny. Czeka na weryfikację.','Mała Nadia i jej mama','Rodzina','Razem możemy więcej...',
+  E'Nadia ma 6 lat i nie rozstaje się ze swoim misiem. Mieszka z mamą w wynajętym pokoju.\nMama Nadii straciła pracę i trudno jej opłacić czynsz i rachunki.\nChcemy pomóc im przetrwać zimę w ciepłym domu.', 8500, 5525, current_date + 30, 'images/story-nadia.webp', 'zweryfikowana', true),
+ ('jan','Samotny senior','Zgłoszenie dotyczące starszej osoby. Czeka na weryfikację.','Pan Jan – samotność','Senior','Nie zostawiajmy go samego...',
+  E'Pan Jan od wielu lat mieszka sam.\nPotrzebuje rozmowy, pomocy w zakupach i drobnych napraw.', 3000, 0, null, 'images/story-jan.webp', 'niezweryfikowana', true),
+ ('rodzina','Nowy start dla rodziny','Zgłoszenie dotyczące rodziny. Czeka na weryfikację.','Nowy start dla rodziny','Rodzina','Rodzina zasługuje na lepsze jutro...',
+  E'Rodzina przeprowadza się do nowego mieszkania i na początek nie ma prawie nic.', 6000, 0, null, 'images/story-rodzina.webp', 'niezweryfikowana', true)
+on conflict (slug) do nothing;
+
+create table if not exists public.angel_requests (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  story text not null,
+  motywacja text not null check (char_length(motywacja) between 1 and 600),
+  status text not null default 'oczekuje' check (status in ('oczekuje','przyjete','odrzucone'))
+);
+create unique index if not exists one_open_request on public.angel_requests (user_id, story) where status <> 'odrzucone';
+alter table public.angel_requests drop constraint if exists angel_requests_story_check;
+alter table public.angel_requests drop constraint if exists angel_requests_story_fk;
+alter table public.angel_requests add constraint angel_requests_story_fk foreign key (story) references public.stories(slug) on delete cascade;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles (id, email, imie, nazwisko, telefon, miasto)
+  values (new.id, new.email,
+    left(coalesce(new.raw_user_meta_data->>'imie',''), 80), left(coalesce(new.raw_user_meta_data->>'nazwisko',''), 80),
+    left(coalesce(new.raw_user_meta_data->>'telefon',''), 30), left(coalesce(new.raw_user_meta_data->>'miasto',''), 80));
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+-- konta założone przed utworzeniem tabel też dostają profil
+insert into public.profiles (id, email, imie, nazwisko, telefon, miasto)
+select id, email, left(coalesce(raw_user_meta_data->>'imie',''),80), left(coalesce(raw_user_meta_data->>'nazwisko',''),80),
+  left(coalesce(raw_user_meta_data->>'telefon',''),30), left(coalesce(raw_user_meta_data->>'miasto',''),80)
+from auth.users on conflict (id) do nothing;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin' and approved) $$;
+
+alter table public.profiles enable row level security;
+alter table public.reports enable row level security;
+alter table public.stories enable row level security;
+alter table public.angel_requests enable row level security;
+
+revoke all on public.profiles, public.reports, public.stories, public.angel_requests from anon, authenticated;
+grant select on public.profiles, public.reports, public.stories, public.angel_requests to authenticated;
+grant insert (imie, kontakt, miejsce, rodzaj, opis) on public.reports to anon, authenticated;
+grant update (status) on public.reports to authenticated;
+grant insert (public_title, public_summary, title, category, lead, description, goal, ends_on) on public.stories to authenticated;
+grant insert (story, motywacja) on public.angel_requests to authenticated;
+
+drop policy if exists "własny profil lub administrator" on public.profiles;
+drop policy if exists "administrator zatwierdza konta" on public.profiles;
+create policy "własny profil lub administrator" on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_admin());
+
+-- zgłoszenia z danymi kontaktowymi widzi tylko administrator
+drop policy if exists "każdy może zgłosić" on public.reports;
+drop policy if exists "Anioł widzi nowe i swoje, administrator wszystko" on public.reports;
+drop policy if exists "Anioł weryfikuje" on public.reports;
+drop policy if exists "administrator zatwierdza" on public.reports;
+drop policy if exists "administrator czyta" on public.reports;
+create policy "każdy może zgłosić" on public.reports for insert to anon, authenticated with check (status = 'nowe' and verified_by is null);
+create policy "administrator czyta" on public.reports for select to authenticated using (public.is_admin());
+create policy "administrator zatwierdza" on public.reports for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists "opiekun swoje, administrator wszystkie" on public.stories;
+drop policy if exists "administrator dodaje historie" on public.stories;
+create policy "opiekun swoje, administrator wszystkie" on public.stories for select to authenticated
+  using (guardian_id = auth.uid() or public.is_admin());
+create policy "administrator dodaje historie" on public.stories for insert to authenticated with check (public.is_admin());
+
+drop policy if exists "swój wniosek" on public.angel_requests;
+drop policy if exists "własne wnioski lub administrator" on public.angel_requests;
+create policy "swój wniosek" on public.angel_requests for insert to authenticated
+  with check (user_id = auth.uid() and status = 'oczekuje');
+create policy "własne wnioski lub administrator" on public.angel_requests for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- to widzi publiczność: przed weryfikacją bez nazwiska, zdjęcia, opisu i kwot
+create or replace function public.public_stories()
+returns table (slug text, status text, title text, category text, lead text, description text, image text,
+  goal int, raised int, ends_on date, guardian text, has_guardian boolean, demo boolean)
+language sql stable security definer set search_path = '' as $$
+  select s.slug, s.status,
+    case when s.status = 'zweryfikowana' then s.title else s.public_title end, s.category,
+    case when s.status = 'zweryfikowana' then s.lead else s.public_summary end,
+    case when s.status = 'zweryfikowana' then s.description end,
+    case when s.status = 'zweryfikowana' then s.image end,
+    case when s.status = 'zweryfikowana' then s.goal end,
+    case when s.status = 'zweryfikowana' then s.raised end,
+    case when s.status = 'zweryfikowana' then s.ends_on end,
+    p.imie, s.guardian_id is not null, s.demo
+  from public.stories s left join public.profiles p on p.id = s.guardian_id
+  where s.published order by s.created_at, s.id $$;
+
+create or replace function public.update_my_profile(p_imie text, p_nazwisko text, p_telefon text, p_miasto text)
+returns void language sql security definer set search_path = '' as $$
+  update public.profiles set imie = left(p_imie, 80), nazwisko = left(p_nazwisko, 80),
+    telefon = left(p_telefon, 30), miasto = left(p_miasto, 80) where id = auth.uid() $$;
+
+create or replace function public.decide_angel(p_id bigint, p_accept boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+declare who uuid; which text;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  update public.angel_requests set status = case when p_accept then 'przyjete' else 'odrzucone' end
+    where id = p_id and status = 'oczekuje' returning user_id, story into who, which;
+  if who is null then raise exception 'Wniosek został już rozpatrzony'; end if;
+  if p_accept then
+    update public.stories set guardian_id = who,
+      status = case when status = 'niezweryfikowana' then 'oczekujaca' else status end
+      where slug = which and guardian_id is null;
+    if not found then raise exception 'Ta historia ma już opiekuna'; end if;
+  end if;
+end $$;
+
+create or replace function public.remove_guardian(p_slug text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare who uuid;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  select guardian_id into who from public.stories where slug = p_slug;
+  update public.stories set guardian_id = null,
+    status = case when status = 'oczekujaca' then 'niezweryfikowana' else status end where slug = p_slug;
+  update public.angel_requests set status = 'odrzucone' where story = p_slug and user_id = who and status = 'przyjete';
+end $$;
+
+revoke all on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) from public, anon;
+grant execute on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) to authenticated;
+grant execute on function public.public_stories() to anon, authenticated;

@@ -18,27 +18,47 @@ $$('[data-dialog]').forEach(b => b.addEventListener('click', () => {
 }));
 $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 
-/* karuzela: telefon przewija, komputer zmienia kolejność */
-const track = $('.carousel'), cards = $$('.card'), wide = matchMedia('(min-width:900px)'), dots = $('.dots');
-let index = 0;
+/* historie: pobranie, filtr statusu, karuzela */
+const track = $('.carousel'), dots = $('.dots');
+let all = [], cards = [], index = 0;
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+const step = () => cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1;
 const mark = () => [...dots.children].forEach((d, i) => d.setAttribute('aria-current', i === index));
 function go(i) {
+  if (!cards.length) return;
   index = (i + cards.length) % cards.length;
-  cards.forEach((c, n) => c.style.order = wide.matches ? (n - index + cards.length) % cards.length : '');
-  track.scrollTo({ left: wide.matches ? 0 : cards[index].offsetLeft - cards[0].offsetLeft });
+  track.scrollTo({ left: cards[index].offsetLeft - cards[0].offsetLeft });
   mark();
 }
-cards.forEach((_, i) => {
-  const d = document.createElement('button');
-  d.setAttribute('aria-label', `Historia ${i + 1}`);
-  d.addEventListener('click', () => go(i));
-  dots.append(d);
-});
+function card(s) {
+  const li = el('li', 'card'), image = safeImage(s.image);
+  if (image) { const img = el('img'); img.src = image; img.alt = ''; li.append(img); }
+  else { const ph = el('div', 'no-photo'); ph.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>'; li.append(ph); }
+  if (s.demo) li.append(el('span', 'pill', 'Dane demonstracyjne'));
+  const body = el('div'), more = el('a', 'more', 'Czytaj więcej →');
+  more.href = 'historia.html#' + encodeURIComponent(s.slug);
+  more.append(el('span', 'sr', ': ' + s.title));
+  body.append(statusBar(s.status), el('h3', '', s.title), el('p', '', s.lead), more);
+  li.append(body);
+  return li;
+}
+function render(filter) {
+  cards = all.filter(s => !filter || s.status === filter).map(card);
+  track.replaceChildren(...cards);
+  $('.empty').hidden = cards.length > 0;
+  dots.replaceChildren(...cards.map((_, i) => {
+    const d = el('button');
+    d.setAttribute('aria-label', `Historia ${i + 1}`);
+    d.addEventListener('click', () => go(i));
+    return d;
+  }));
+  index = 0; track.scrollLeft = 0; mark();
+}
+$$('[data-filter]').forEach(b => b.addEventListener('click', () => {
+  $$('[data-filter]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  render(b.dataset.filter);
+}));
 $('.slider>.prev').addEventListener('click', () => go(index - 1));
 $('.slider>.next').addEventListener('click', () => go(index + 1));
-track.addEventListener('scrollend', () => {
-  if (wide.matches) return;
-  index = Math.round(track.scrollLeft / (cards[1].offsetLeft - cards[0].offsetLeft)); mark();
-});
-wide.addEventListener('change', () => go(0));
-go(0);
+track.addEventListener('scrollend', () => { index = Math.round(track.scrollLeft / step()); mark(); });
+loadStories().then(({ stories }) => { all = stories; render($('[data-filter][aria-pressed=true]').dataset.filter); });

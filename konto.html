@@ -17,7 +17,7 @@
 <p class="notice">Wersja testowa: dane są zapisywane w bazie. Do czasu publikacji regulaminu i polityki prywatności wpisuj tylko dane testowe.</p>
 <main class="wrap">
 <nav class="tabs guest" aria-label="Dla gości"><a href="#rejestracja">Rejestracja</a><a href="#zgloszenie">Zgłoszenie</a><a href="#" data-aniol>Zostań Aniołem</a></nav>
-<nav class="tabs member" aria-label="Twoje konto" hidden><a href="#konto">Konto</a><a href="#ustawienia">Ustawienia konta</a><a href="#opiekun">Opiekun historii (Anioł)</a><a href="#admin" id="admin-tab" hidden>Administracja</a></nav>
+<nav class="tabs member" aria-label="Twoje konto" hidden><a href="#konto">Konto</a><a href="#ustawienia">Ustawienia konta</a><a href="#opiekun" id="guard-tab" hidden>Opiekun historii</a><a href="#admin" id="admin-tab" hidden>Administracja</a></nav>
 <p class="intro" id="status" role="status"></p>
 
 <section class="view" id="rejestracja"><h1>Załóż <em>konto</em></h1><p class="intro">Masz już konto? <a class="btn line small" href="#logowanie">Zaloguj się</a></p>
@@ -43,7 +43,7 @@
 <button class="btn solid">Wyślij zgłoszenie →</button><p class="done" role="status"></p></form></section>
 
 <section class="view" id="konto"><h1>Twoje <em>konto</em></h1><dl class="card-box" id="me"></dl>
-<p class="actions-row"><a class="btn line" href="#zgloszenie">Zgłoś osobę</a><button class="btn line" id="logout">Wyloguj</button></p></section>
+<p class="actions-row"><a class="btn solid" href="index.html#historie">Wybierz historię</a><a class="btn line" href="#zgloszenie">Zgłoś osobę</a><button class="btn line" id="logout">Wyloguj</button></p><div id="mine"></div></section>
 
 <section class="view" id="ustawienia"><h1>Ustawienia <em>konta</em></h1>
 <form id="f-dane"><label>Imię<input name="imie" type="text" required maxlength="80"></label><label>Nazwisko<input name="nazwisko" type="text" required maxlength="80"></label><label>Telefon<input name="telefon" type="tel" required maxlength="30"></label><label>Miejscowość<input name="miasto" type="text" required maxlength="80"></label>
@@ -52,20 +52,30 @@
 <form id="f-haslo"><label>Nowe hasło (min. 8 znaków)<input name="haslo" type="password" required minlength="8" autocomplete="new-password"></label><label>Powtórz hasło<input name="haslo2" type="password" required autocomplete="new-password"></label>
 <button class="btn solid">Zmień hasło</button><p class="done" role="status"></p></form></section>
 
-<section class="view" id="opiekun"><h1>Opiekun <em>historii</em></h1><p class="intro">Anioł opiekuje się wybraną historią. Każdy wniosek zatwierdza administrator.</p>
-<p class="actions-row"><a class="btn solid" href="#aniol">Zostań Aniołem →</a></p>
-<div id="mine"></div><div id="angel-work"></div></section>
+<section class="view" id="opiekun"><h1>Opiekun <em>historii</em></h1><p class="intro">Historie, nad którymi masz opiekę.</p><div id="my-stories"></div></section>
 
-<section class="view" id="aniol"><h1>Zostań <em>Aniołem</em></h1><p class="intro">Wybierz historię i napisz, dlaczego chcesz pomóc.</p>
-<form id="f-aniol"><label class="full">Historia (przykładowa)<select name="story" required><option value="">Wybierz historię</option><option value="nadia">Mała Nadia i jej mama</option><option value="jan">Pan Jan – samotność</option><option value="rodzina">Nowy start dla rodziny</option></select></label>
+<section class="view" id="aniol"><h1>Zostań <em>opiekunem</em></h1><p class="intro">Wybierz historię i napisz, dlaczego chcesz pomóc.</p>
+<form id="f-aniol"><label class="full">Historia<select name="story" required><option value="">Wybierz historię</option></select></label>
 <label class="full">Dlaczego chcesz zostać Aniołem?<textarea name="motywacja" rows="4" maxlength="600" required></textarea></label>
 <label class="check"><input type="checkbox" required><span>Mam ukończone 18 lat i chcę, by administrator się ze mną skontaktował.</span></label>
 <button class="btn solid">Wyślij wniosek →</button><p class="done" role="status"></p></form></section>
 
-<section class="view" id="admin"><h1>Admini<em>stracja</em></h1><div id="admin-work"></div></section>
+<section class="view" id="admin"><h1>Admini<em>stracja</em></h1><div id="admin-work"></div>
+<h2>Dodaj historię</h2>
+<form id="f-historia">
+<label class="full">Tytuł publiczny przed weryfikacją (bez nazwisk)<input name="public_title" required maxlength="80" placeholder="np. Samotny senior"></label>
+<label class="full">Opis ogólny przed weryfikacją (bez adresu i nazwisk)<textarea name="public_summary" rows="2" required maxlength="300"></textarea></label>
+<label>Pełny tytuł (po weryfikacji)<input name="title" required maxlength="100"></label>
+<label>Kategoria<select name="category"><option>Rodzina</option><option>Senior</option><option>Dziecko</option><option>Osoba w kryzysie</option><option>Inne</option></select></label>
+<label class="full">Krótkie hasło<input name="lead" maxlength="200"></label>
+<label class="full">Pełny opis (po weryfikacji)<textarea name="description" rows="6" required maxlength="4000"></textarea></label>
+<label>Cel zbiórki (zł)<input name="goal" type="number" min="1" max="10000000" required></label>
+<label>Zbiórka do dnia<input name="ends_on" type="date"></label>
+<button class="btn solid">Dodaj jako niezweryfikowaną</button><p class="done" role="status"></p></form></section>
 </main>
 <script src="supabase.js"></script>
 <script src="aniol.js"></script>
+<script src="historie.js"></script>
 <script src="konto.js"></script>
 </body>
 </html>

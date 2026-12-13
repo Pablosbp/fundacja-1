@@ -12,8 +12,9 @@ function explain(error) {
   if (/already registered/i.test(m)) return 'Konto z tym adresem już istnieje.';
   if (/rate limit/i.test(m)) return 'Za dużo prób. Spróbuj za kilka minut.';
   if (/not authorized/i.test(m)) return 'Serwer nie może wysłać e-maila na ten adres.';
-  if (/duplicate key/i.test(m)) return 'Taki wniosek już wysłałeś.';
-  if (/schema cache|does not exist/i.test(m)) return 'Baza nie jest jeszcze przygotowana.';
+  if (/duplicate key/i.test(m)) return 'Takie zgłoszenie już wysłałeś.';
+  if (/ma już opiekuna/i.test(m)) return 'Ta historia ma już opiekuna.';
+  if (/schema cache|does not exist|Could not find/i.test(m)) return 'Baza nie jest jeszcze przygotowana.';
   return 'Nie udało się. ' + m;
 }
 
@@ -81,11 +82,20 @@ onSubmit('#f-aniol', async (d, form) => {
   if (error) throw error;
   form.reset();
   await load();
-  return 'Wniosek wysłany. Czeka na decyzję administratora.';
+  return 'Zgłoszenie wysłane. Czeka na decyzję administratora.';
 });
 
 /* widoki: inne dla gościa, inne dla zalogowanego */
 const guestViews = ['rejestracja', 'logowanie', 'zgloszenie'];
+onSubmit('#f-historia', async (d, form) => {
+  const { error } = await sb.from('stories').insert({ public_title: d.public_title, public_summary: d.public_summary, title: d.title, category: d.category, lead: d.lead, description: d.description, goal: +d.goal, ends_on: d.ends_on || null });
+  if (error) throw error;
+  form.reset();
+  await load();
+  return 'Dodano. Historia jest na stronie jako niezweryfikowana.';
+});
+
+/* widoki */
 const memberViews = ['konto', 'ustawienia', 'opiekun', 'aniol', 'zgloszenie', 'admin'];
 let logged = false;
 
@@ -134,8 +144,23 @@ function section(target, title, items) {
   $(target).append(el('h2', title), list);
 }
 
-const stories = { nadia: 'Mała Nadia i jej mama', jan: 'Pan Jan – samotność', rodzina: 'Nowy start dla rodziny' };
-const states = { oczekuje: 'Czeka na decyzję', przyjete: 'Przyjęty: opiekujesz się tą historią', odrzucone: 'Odrzucony' };
+const states = { oczekuje: 'Czeka na decyzję administratora', przyjete: 'Przyjęte: jesteś opiekunem', odrzucone: 'Odrzucone' };
+
+function storyCard(s) {
+  const box = el('article', '', 'story-box');
+  box.append(statusBar(s.status), el('h2', s.title), el('p', `${s.category}. Cel: ${s.goal.toLocaleString('pl-PL')} zł`));
+  s.description.split('\n').forEach(t => box.append(el('p', t)));
+  const link = el('a', 'Zobacz stronę historii', 'btn line small');
+  link.href = 'historia.html#' + encodeURIComponent(s.slug);
+  const verify = el('div', '', 'verify');
+  verify.append(el('h3', 'Zweryfikuj historię'),
+    el('p', 'Status: ' + (s.status === 'zweryfikowana' ? 'zweryfikowana' : 'niezweryfikowana'), 'state'),
+    el('p', 'Przed spotkaniem uprzedź, że przyjdziesz jako opiekun, żeby potwierdzić potrzebę pomocy i sporządzić raport.'),
+    el('p', 'Zdjęcia, nagrania i dokumenty zbieraj tylko za wcześniejszą zgodą.'),
+    el('p', 'Wysyłanie raportu w panelu jest w przygotowaniu. Nie wysyłaj materiałów w inny sposób bez uzgodnienia z administratorem.'));
+  box.append(link, verify);
+  return box;
+}
 
 let turn = 0;
 async function load() {
@@ -144,8 +169,8 @@ async function load() {
   if (run !== turn) return;
   logged = !!session;
   status.textContent = sb ? '' : 'Nie wczytała się biblioteka bazy danych.';
-  ['#me', '#mine', '#angel-work', '#admin-work'].forEach(s => $(s).replaceChildren());
-  $('#admin-tab').hidden = true;
+  ['#me', '#mine', '#my-stories', '#admin-work'].forEach(s => $(s).replaceChildren());
+  $('#admin-tab').hidden = $('#guard-tab').hidden = true;
   route();
   if (!session) return;
 
@@ -155,36 +180,50 @@ async function load() {
   if (error) { status.textContent = explain(error); return; }
   const admin = me.role === 'admin' && me.approved;
   $('#admin-tab').hidden = !admin;
-  for (const [k, v] of [['Imię i nazwisko', `${me.imie} ${me.nazwisko}`], ['E-mail', me.email], ['Telefon', me.telefon], ['Miejscowość', me.miasto],
-    ['Rola', admin ? 'Administrator' : me.approved ? 'Anioł' : 'Użytkownik']]) $('#me').append(el('dt', k), el('dd', v));
   for (const name of ['imie', 'nazwisko', 'telefon', 'miasto']) $(`#f-dane [name=${name}]`).value = me[name];
 
-  const [requests, reports] = await Promise.all([
+  const [requests, visible, publicList, reports] = await Promise.all([
     sb.from('angel_requests').select('*, profiles(imie,nazwisko,email,telefon,miasto)').order('created_at', { ascending: false }),
-    me.approved ? sb.from('reports').select('*').order('created_at', { ascending: false }) : { data: [] }
+    sb.from('stories').select('*').order('created_at'),
+    sb.rpc('public_stories'),
+    admin ? sb.from('reports').select('*').eq('status', 'nowe').order('created_at', { ascending: false }) : { data: [] }
   ]);
   if (run !== turn) return;
-  if (requests.error || reports.error) { status.textContent = explain(requests.error || reports.error); return; }
+  const failed = [requests, visible, publicList, reports].find(r => r.error);
+  if (failed) { status.textContent = explain(failed.error); return; }
 
-  section('#mine', 'Twoje wnioski', requests.data.filter(r => r.user_id === uid)
-    .map(r => ({ head: stories[r.story], lines: [states[r.status]] })));
+  const mine = visible.data.filter(s => s.guardian_id === uid);
+  $('#guard-tab').hidden = !mine.length;
+  for (const [k, v] of [['Imię i nazwisko', `${me.imie} ${me.nazwisko}`], ['E-mail', me.email], ['Telefon', me.telefon], ['Miejscowość', me.miasto],
+    ['Rola', admin ? 'Administrator' : mine.length ? 'Opiekun historii (Anioł)' : 'Użytkownik']]) $('#me').append(el('dt', k), el('dd', v));
+  $('#my-stories').append(...(mine.length ? mine.map(storyCard) : [el('p', 'Nie masz jeszcze historii pod opieką.')]));
 
-  const by = s => reports.data.filter(r => r.status === s);
-  const set = (id, state) => () => sb.from('reports').update({ status: state, verified_by: uid }).eq('id', id);
-  const decide = (id, state) => () => sb.from('reports').update({ status: state }).eq('id', id);
-  const card = (r, actions) => ({ head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`], actions });
-  if (me.approved) section('#angel-work', 'Nowe zgłoszenia do weryfikacji', by('nowe').map(r =>
-    card(r, [['Zweryfikowane', 'yes', set(r.id, 'zweryfikowane')], ['Odrzuć', '', set(r.id, 'odrzucone')]])));
+  const select = $('#f-aniol [name=story]'), chosen = select.value;
+  select.replaceChildren(new Option('Wybierz historię', ''), ...publicList.data.filter(s => !s.has_guardian).map(s => new Option(s.title, s.slug)));
+  select.value = chosen;
+  let wanted = '';
+  try { wanted = sessionStorage.getItem('story') || ''; } catch {}
+  if (wanted && location.hash === '#aniol') { select.value = wanted; try { sessionStorage.removeItem('story'); } catch {} }
 
-  if (admin) {
-    section('#admin-work', 'Wnioski o zostanie Aniołem', requests.data.filter(r => r.status === 'oczekuje').map(r => ({
-      head: `${r.profiles.imie} ${r.profiles.nazwisko}: ${stories[r.story]}`,
-      lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`, 'Przyjęcie daje też dostęp do nowych zgłoszeń.'],
-      actions: [['Przyjmij', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
-    })));
-    section('#admin-work', 'Zweryfikowane zgłoszenia', by('zweryfikowane').map(r =>
-      card(r, [['Zatwierdź', 'yes', decide(r.id, 'zatwierdzone')], ['Odrzuć', '', decide(r.id, 'odrzucone')]])));
-  }
+  const titleOf = slug => (visible.data.find(s => s.slug === slug) || publicList.data.find(s => s.slug === slug) || {}).title || slug;
+  const own = requests.data.filter(r => r.user_id === uid);
+  if (own.length) section('#mine', 'Twoje zgłoszenia na opiekuna', own.map(r => ({ head: titleOf(r.story), lines: [states[r.status]] })));
+
+  if (!admin) return;
+  section('#admin-work', 'Zgłoszenia na opiekuna', requests.data.filter(r => r.status === 'oczekuje').map(r => ({
+    head: `${r.profiles.imie} ${r.profiles.nazwisko}: ${titleOf(r.story)}`,
+    lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`, 'Przyjęty opiekun zobaczy pełny opis tej historii.'],
+    actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
+  })));
+  section('#admin-work', 'Zgłoszone osoby', reports.data.map(r => ({
+    head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`, 'Po dodaniu historii w formularzu niżej oznacz zgłoszenie jako obsłużone.'],
+    actions: [['Obsłużone', 'yes', () => sb.from('reports').update({ status: 'zatwierdzone' }).eq('id', r.id)], ['Odrzuć', '', () => sb.from('reports').update({ status: 'odrzucone' }).eq('id', r.id)]]
+  })));
+  section('#admin-work', 'Historie', visible.data.map(s => {
+    const guardian = publicList.data.find(p => p.slug === s.slug)?.guardian;
+    return { head: s.title, lines: [`Status: ${STORY_STATUS[s.status].label}`, s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
+      actions: s.guardian_id ? [['Odbierz opiekę', '', () => sb.rpc('remove_guardian', { p_slug: s.slug })]] : [] };
+  }));
 }
 
 $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = 'logowanie'; await load(); });

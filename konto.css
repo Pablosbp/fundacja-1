@@ -29,3 +29,7 @@ small{font-weight:400;color:var(--muted)}
 .card-box{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;background:#0b1320;border:1px solid var(--line);border-radius:18px;padding:18px}.card-box:empty{display:none}
 .card-box dt{color:var(--muted)}.card-box dd{font-weight:700;overflow-wrap:anywhere}
 .actions-row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}#ustawienia h2,#angel-work h2,#mine h2,#admin-work h2{margin:18px 0 10px}
+.story-box{background:#0b1320;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}.story-box p{color:var(--muted);margin-bottom:6px;overflow-wrap:anywhere}
+.story-box .state-bar{color:#fff}.story-box .state-bar.oczekujaca{color:#111}
+.verify{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.verify .state{color:var(--o);font-weight:700}
+#admin>h2{margin:24px 0 10px}
