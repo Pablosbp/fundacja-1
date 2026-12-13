@@ -8,3 +8,5 @@ Strona projektu Street Angel (HTML, CSS, JS).
 - supabase/: tabele i reguły dostępu; w SQL Editor uruchom wszystko.sql (zastępuje schema.sql i anioly.sql), potem admin.sql
 
 Zdjęcia w images/ to tymczasowe wycięcia z makiet; przed startem należy je zastąpić oryginałami. Przed przyjmowaniem prawdziwych danych potrzebne są regulamin i polityka prywatności.
+
+Publikacja: Netlify buduje stronę z gałęzi main.
