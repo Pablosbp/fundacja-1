@@ -16,9 +16,11 @@
 <header class="wrap top"><a class="brand" href="index.html" aria-label="Street Angel – strona główna"><svg class="logo" aria-hidden="true"><use href="#logo"/></svg><span>STREET<b>ANGEL</b></span></a><a class="btn line small" href="index.html">Strona główna</a></header>
 <p class="notice">Wersja testowa: dane są zapisywane w bazie. Do czasu publikacji regulaminu i polityki prywatności wpisuj tylko dane testowe.</p>
 <main class="wrap">
-<nav class="tabs" aria-label="Konto"><a href="#rejestracja">Rejestracja</a><a href="#logowanie">Logowanie</a><a href="#zgloszenie">Zgłoszenie</a><a href="#panel">Panel</a></nav>
+<nav class="tabs guest" aria-label="Dla gości"><a href="#rejestracja">Rejestracja</a><a href="#zgloszenie">Zgłoszenie</a><a href="#" data-aniol>Zostań Aniołem</a></nav>
+<nav class="tabs member" aria-label="Twoje konto" hidden><a href="#konto">Konto</a><a href="#ustawienia">Ustawienia konta</a><a href="#opiekun">Opiekun historii (Anioł)</a><a href="#admin" id="admin-tab" hidden>Administracja</a></nav>
+<p class="intro" id="status" role="status"></p>
 
-<section class="view" id="rejestracja"><h1>Zostań <em>Aniołem</em></h1><p class="intro">Załóż konto wolontariusza. Administrator zatwierdzi je przed pierwszym zadaniem.</p>
+<section class="view" id="rejestracja"><h1>Załóż <em>konto</em></h1><p class="intro">Masz już konto? <a class="btn line small" href="#logowanie">Zaloguj się</a></p>
 <form id="f-rejestracja">
 <label>Imię<input name="imie" type="text" required autocomplete="given-name"></label><label>Nazwisko<input name="nazwisko" type="text" required autocomplete="family-name"></label>
 <label>E-mail<input name="email" type="email" required autocomplete="email"></label><label>Telefon<input name="telefon" type="tel" required autocomplete="tel"></label>
@@ -27,25 +29,43 @@
 <label class="check"><input type="checkbox" required><span>Mam ukończone 18 lat.</span></label><label class="check"><input type="checkbox" required><span>Akceptuję regulamin i politykę prywatności (w przygotowaniu).</span></label>
 <button class="btn solid">Załóż konto →</button><p class="done" role="status"></p></form></section>
 
-<section class="view" id="logowanie"><h1>Zaloguj <em>się</em></h1><p class="intro">Dla Aniołów i administratora.</p>
+<section class="view" id="logowanie"><h1>Zaloguj <em>się</em></h1><p class="intro">Wpisz e-mail i hasło.</p>
 <form id="f-logowanie"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Hasło<input name="haslo" type="password" required autocomplete="current-password"></label>
 <button class="btn solid">Zaloguj →</button><p class="done" role="status"></p><p class="hint">Nie masz konta? <a href="#rejestracja">Zarejestruj się</a></p></form></section>
 
 <section class="view" id="zgloszenie"><h1>Zgłoś <em>osobę</em></h1><p class="intro">Konto nie jest potrzebne. Jeśli czyjeś życie lub zdrowie jest zagrożone, zadzwoń pod <a href="tel:112"><b>112</b></a>.</p>
 <form id="f-zgloszenie">
-<label>Twoje imię<input name="imie" type="text" required></label><label>Twój telefon lub e-mail<input name="kontakt" type="text" required></label>
-<label>Gdzie można spotkać tę osobę?<input name="miejsce" type="text" required></label>
+<label>Twoje imię<input name="imie" type="text" required maxlength="80"></label><label>Twój telefon lub e-mail<input name="kontakt" type="text" required minlength="3" maxlength="120"></label>
+<label>Gdzie można spotkać tę osobę?<input name="miejsce" type="text" required maxlength="200"></label>
 <label>Jakiej pomocy potrzebuje?<select name="rodzaj" required><option value="">Wybierz</option><option>Żywność</option><option>Ubrania</option><option>Schronienie</option><option>Rozmowa i towarzystwo</option><option>Inne</option></select></label>
 <label class="full">Krótki opis<textarea name="opis" rows="4" maxlength="600" required></textarea><small>Nie podawaj informacji o zdrowiu ani innych wrażliwych danych.</small></label>
 <label class="check"><input type="checkbox" required><span>Zgadzam się na kontakt w sprawie tego zgłoszenia.</span></label>
 <button class="btn solid">Wyślij zgłoszenie →</button><p class="done" role="status"></p></form></section>
 
-<section class="view" id="panel"><h1>Panel <em>Street Angel</em></h1>
-<p class="intro" id="who" role="status">Sprawdzam logowanie...</p>
-<div class="roles"><button id="refresh" hidden>Odśwież</button><button id="logout" hidden>Wyloguj</button></div>
-<div id="lists"></div></section>
+<section class="view" id="konto"><h1>Twoje <em>konto</em></h1><dl class="card-box" id="me"></dl>
+<p class="actions-row"><a class="btn line" href="#zgloszenie">Zgłoś osobę</a><button class="btn line" id="logout">Wyloguj</button></p></section>
+
+<section class="view" id="ustawienia"><h1>Ustawienia <em>konta</em></h1>
+<form id="f-dane"><label>Imię<input name="imie" type="text" required maxlength="80"></label><label>Nazwisko<input name="nazwisko" type="text" required maxlength="80"></label><label>Telefon<input name="telefon" type="tel" required maxlength="30"></label><label>Miejscowość<input name="miasto" type="text" required maxlength="80"></label>
+<button class="btn solid">Zapisz dane</button><p class="done" role="status"></p></form>
+<h2>Zmiana hasła</h2>
+<form id="f-haslo"><label>Nowe hasło (min. 8 znaków)<input name="haslo" type="password" required minlength="8" autocomplete="new-password"></label><label>Powtórz hasło<input name="haslo2" type="password" required autocomplete="new-password"></label>
+<button class="btn solid">Zmień hasło</button><p class="done" role="status"></p></form></section>
+
+<section class="view" id="opiekun"><h1>Opiekun <em>historii</em></h1><p class="intro">Anioł opiekuje się wybraną historią. Każdy wniosek zatwierdza administrator.</p>
+<p class="actions-row"><a class="btn solid" href="#aniol">Zostań Aniołem →</a></p>
+<div id="mine"></div><div id="angel-work"></div></section>
+
+<section class="view" id="aniol"><h1>Zostań <em>Aniołem</em></h1><p class="intro">Wybierz historię i napisz, dlaczego chcesz pomóc.</p>
+<form id="f-aniol"><label class="full">Historia (przykładowa)<select name="story" required><option value="">Wybierz historię</option><option value="nadia">Mała Nadia i jej mama</option><option value="jan">Pan Jan – samotność</option><option value="rodzina">Nowy start dla rodziny</option></select></label>
+<label class="full">Dlaczego chcesz zostać Aniołem?<textarea name="motywacja" rows="4" maxlength="600" required></textarea></label>
+<label class="check"><input type="checkbox" required><span>Mam ukończone 18 lat i chcę, by administrator się ze mną skontaktował.</span></label>
+<button class="btn solid">Wyślij wniosek →</button><p class="done" role="status"></p></form></section>
+
+<section class="view" id="admin"><h1>Admini<em>stracja</em></h1><div id="admin-work"></div></section>
 </main>
 <script src="supabase.js"></script>
+<script src="aniol.js"></script>
 <script src="konto.js"></script>
 </body>
 </html>

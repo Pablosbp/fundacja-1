@@ -164,3 +164,10 @@ dialog::backdrop{background:#000c}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 @media(min-width:900px) and (max-width:1099px){.wrap.top{padding:0 20px}#nav{gap:0}#nav a{font-size:13px;padding:0 8px}#nav .help{margin-left:6px;padding:0 14px}.top .brand{font-size:20px}.top .logo{width:64px}}
 .more{position:static}.card .more::after{content:"";position:absolute;inset:auto 0 0;height:400px}.card>div{position:absolute}
+.top .login{margin-left:auto;margin-right:6px;flex:none}
+@media(min-width:900px){.top .login{order:3;margin:0 0 0 8px}#nav{margin-left:auto}#nav .help{margin-left:8px}}
+@media(min-width:900px) and (max-width:1099px){.top .brand span{font-size:17px}.top .logo{width:50px}.top .login{padding:4px 10px}#nav a{font-size:12.5px;padding:0 5px}#nav .help{padding:0 10px}#nav .help svg{display:none}}
+@media(max-width:380px){.top .brand{font-size:16px}.top .logo{width:52px}.top .login{padding:4px 10px}}
+#angel-box{max-width:420px;padding:22px}#angel-box h2{font:400 32px/1.1 H,cursive;margin-bottom:12px}
+#angel-box ol{display:grid;gap:10px;margin-bottom:16px}#angel-box li{border:1px solid #ff9d0a66;border-radius:12px;padding:10px 14px}#angel-box li b{display:block;color:var(--o)}
+#angel-box .btn{width:100%;margin-top:8px}

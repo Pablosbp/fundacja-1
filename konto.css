@@ -24,3 +24,8 @@ small{font-weight:400;color:var(--muted)}
 .demo-tag{font-size:12px;color:var(--o);font-weight:700}
 @media(min-width:640px){form{grid-template-columns:1fr 1fr}form>.full,form>.check,form>.btn,form>.done,form>.hint{grid-column:1/-1}#logowanie form{grid-template-columns:1fr;max-width:420px;margin:0 auto}}
 .roles button[hidden]{display:none}#lists h2{margin:18px 0 10px}button:disabled{opacity:.6;cursor:wait}.list p{overflow-wrap:anywhere}
+.tabs{display:flex;flex-wrap:wrap}.tabs a{flex:1 1 auto;padding:0 12px;text-align:center}.tabs[hidden],.tabs a[hidden]{display:none}
+#rejestracja .intro .btn{margin-left:8px;color:#fff}#status:empty{display:none}
+.card-box{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;background:#0b1320;border:1px solid var(--line);border-radius:18px;padding:18px}.card-box:empty{display:none}
+.card-box dt{color:var(--muted)}.card-box dd{font-weight:700;overflow-wrap:anywhere}
+.actions-row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}#ustawienia h2,#angel-work h2,#mine h2,#admin-work h2{margin:18px 0 10px}

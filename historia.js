@@ -38,6 +38,7 @@ function show() {
   $('#others').innerHTML = Object.entries(data).filter(([k]) => k !== key)
     .map(([k, v]) => `<a href="#${k}"><img src="images/story-${k}.webp" alt="">${v.title}</a>`).join('');
   $('#own').value = '';
+  $('#be-angel').dataset.story = key;
   pick(50);
   scrollTo(0, 0);
 }

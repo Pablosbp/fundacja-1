@@ -3,15 +3,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 /* publiczne wartości projektu Supabase; dostęp do danych pilnują reguły z supabase/schema.sql */
 const sb = window.supabase?.createClient('https://xvbtglmwzsmlqgpmvacw.supabase.co', 'sb_publishable_0IcmisY-2NQp2FJobj1mJQ_xKuKep-J');
 
-const views = ['rejestracja', 'logowanie', 'zgloszenie', 'panel'];
 const fromEmail = location.hash.includes('access_token=');
-function route() {
-  const id = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'rejestracja';
-  $$('.view').forEach(v => v.classList.toggle('on', v.id === id));
-  $$('.tabs a').forEach(a => a.hash === '#' + id ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  scrollTo(0, 0);
-  if (id === 'panel') loadPanel();
-}
 
 function explain(error) {
   const m = error?.message || '';
@@ -20,6 +12,7 @@ function explain(error) {
   if (/already registered/i.test(m)) return 'Konto z tym adresem już istnieje.';
   if (/rate limit/i.test(m)) return 'Za dużo prób. Spróbuj za kilka minut.';
   if (/not authorized/i.test(m)) return 'Serwer nie może wysłać e-maila na ten adres.';
+  if (/duplicate key/i.test(m)) return 'Taki wniosek już wysłałeś.';
   if (/schema cache|does not exist/i.test(m)) return 'Baza nie jest jeszcze przygotowana.';
   return 'Nie udało się. ' + m;
 }
@@ -50,15 +43,15 @@ onSubmit('#f-rejestracja', async (d, form) => {
   });
   if (error) throw error;
   form.reset();
-  if (data.session) { location.hash = 'panel'; return; }
-  return 'Sprawdź skrzynkę i kliknij link potwierdzający. Potem administrator zatwierdzi konto.';
+  if (data.session) { location.hash = 'konto'; return; }
+  return 'Sprawdź skrzynkę i kliknij link potwierdzający. Potem zaloguj się i wybierz historię.';
 });
 
 onSubmit('#f-logowanie', async (d, form) => {
   const { error } = await sb.auth.signInWithPassword({ email: d.email, password: d.haslo });
   if (error) throw error;
   form.reset();
-  location.hash = 'panel';
+  location.hash = 'konto';
 });
 
 onSubmit('#f-zgloszenie', async (d, form) => {
@@ -68,16 +61,59 @@ onSubmit('#f-zgloszenie', async (d, form) => {
   return 'Dziękujemy. Zgłoszenie zostało wysłane do weryfikacji.';
 });
 
-/* panel: tekst od użytkowników wstawiamy tylko przez textContent */
+onSubmit('#f-dane', async d => {
+  const { error } = await sb.rpc('update_my_profile', { p_imie: d.imie, p_nazwisko: d.nazwisko, p_telefon: d.telefon, p_miasto: d.miasto });
+  if (error) throw error;
+  await load();
+  return 'Zapisano.';
+});
+
+onSubmit('#f-haslo', async (d, form) => {
+  if (d.haslo !== d.haslo2) return 'Hasła nie są takie same.';
+  const { error } = await sb.auth.updateUser({ password: d.haslo });
+  if (error) throw error;
+  form.reset();
+  return 'Hasło zmienione.';
+});
+
+onSubmit('#f-aniol', async (d, form) => {
+  const { error } = await sb.from('angel_requests').insert({ story: d.story, motywacja: d.motywacja });
+  if (error) throw error;
+  form.reset();
+  await load();
+  return 'Wniosek wysłany. Czeka na decyzję administratora.';
+});
+
+/* widoki: inne dla gościa, inne dla zalogowanego */
+const guestViews = ['rejestracja', 'logowanie', 'zgloszenie'];
+const memberViews = ['konto', 'ustawienia', 'opiekun', 'aniol', 'zgloszenie', 'admin'];
+let logged = false;
+
+function route() {
+  const views = logged ? memberViews : guestViews;
+  let id = location.hash.slice(1);
+  if (!views.includes(id)) id = views[0];
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === id));
+  $('.tabs.guest').hidden = logged;
+  $('.tabs.member').hidden = !logged;
+  const tab = id === 'aniol' && logged ? 'opiekun' : id;
+  $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  if (id === 'aniol') {
+    try { const s = sessionStorage.getItem('story'); if (s) { $('#f-aniol [name=story]').value = s; sessionStorage.removeItem('story'); } } catch {}
+  }
+  scrollTo(0, 0);
+}
+
+/* tekst od użytkowników wstawiamy tylko przez textContent */
 function el(tag, text, cls) {
   const n = document.createElement(tag);
   if (text) n.textContent = text;
   if (cls) n.className = cls;
   return n;
 }
-function section(title, items) {
+function section(target, title, items) {
   const list = el('ul', '', 'list');
-  items.forEach(({ head, lines, actions }) => {
+  items.forEach(({ head, lines, actions = [] }) => {
     const li = el('li');
     li.append(el('h3', head), ...lines.map(l => el('p', l)));
     const row = el('div', '', 'row');
@@ -85,9 +121,9 @@ function section(title, items) {
       const b = el('button', label, cls);
       b.addEventListener('click', async () => {
         b.disabled = true;
-        const { data, error } = await run().select('id');
-        await loadPanel();
-        if (error || !data.length) $('#who').textContent = error ? explain(error) : 'Nie zapisano zmiany.';
+        const { error } = await run();
+        await load();
+        if (error) $('#status').textContent = explain(error);
       });
       row.append(b);
     });
@@ -95,55 +131,68 @@ function section(title, items) {
     list.append(li);
   });
   if (!items.length) list.append(el('li', 'Brak pozycji.'));
-  $('#lists').append(el('h2', title), list);
+  $(target).append(el('h2', title), list);
 }
 
-let loading = 0;
-async function loadPanel() {
-  const run = ++loading, who = $('#who'), lists = $('#lists');
-  const signedIn = on => { $('#logout').hidden = $('#refresh').hidden = !on; };
-  lists.replaceChildren();
-  signedIn(false);
-  if (!sb) { who.textContent = 'Nie wczytała się biblioteka bazy danych.'; return; }
-  const { data: { session } } = await sb.auth.getSession();
-  if (run !== loading) return;
-  if (!session) { who.textContent = 'Zaloguj się, aby zobaczyć panel.'; return; }
-  signedIn(true);
+const stories = { nadia: 'Mała Nadia i jej mama', jan: 'Pan Jan – samotność', rodzina: 'Nowy start dla rodziny' };
+const states = { oczekuje: 'Czeka na decyzję', przyjete: 'Przyjęty: opiekujesz się tą historią', odrzucone: 'Odrzucony' };
+
+let turn = 0;
+async function load() {
+  const run = ++turn, status = $('#status');
+  const session = sb ? (await sb.auth.getSession()).data.session : null;
+  if (run !== turn) return;
+  logged = !!session;
+  status.textContent = sb ? '' : 'Nie wczytała się biblioteka bazy danych.';
+  ['#me', '#mine', '#angel-work', '#admin-work'].forEach(s => $(s).replaceChildren());
+  $('#admin-tab').hidden = true;
+  route();
+  if (!session) return;
+
   const uid = session.user.id;
   const { data: me, error } = await sb.from('profiles').select('*').eq('id', uid).single();
-  if (run !== loading) return;
-  if (error) { who.textContent = explain(error); return; }
-  if (!me.approved) { who.textContent = 'Konto czeka na zatwierdzenie przez administratora.'; return; }
-  const admin = me.role === 'admin';
-  who.textContent = `${me.imie || me.email}, rola: ${admin ? 'Administrator' : 'Anioł'}`;
+  if (run !== turn) return;
+  if (error) { status.textContent = explain(error); return; }
+  const admin = me.role === 'admin' && me.approved;
+  $('#admin-tab').hidden = !admin;
+  for (const [k, v] of [['Imię i nazwisko', `${me.imie} ${me.nazwisko}`], ['E-mail', me.email], ['Telefon', me.telefon], ['Miejscowość', me.miasto],
+    ['Rola', admin ? 'Administrator' : me.approved ? 'Anioł' : 'Użytkownik']]) $('#me').append(el('dt', k), el('dd', v));
+  for (const name of ['imie', 'nazwisko', 'telefon', 'miasto']) $(`#f-dane [name=${name}]`).value = me[name];
 
-  const [reports, waiting] = await Promise.all([
-    sb.from('reports').select('*').order('created_at', { ascending: false }),
-    admin ? sb.from('profiles').select('*').eq('approved', false).order('created_at') : { data: [] }
+  const [requests, reports] = await Promise.all([
+    sb.from('angel_requests').select('*, profiles(imie,nazwisko,email,telefon,miasto)').order('created_at', { ascending: false }),
+    me.approved ? sb.from('reports').select('*').order('created_at', { ascending: false }) : { data: [] }
   ]);
-  if (run !== loading) return;
-  if (reports.error || waiting.error) { who.textContent = explain(reports.error || waiting.error); return; }
+  if (run !== turn) return;
+  if (requests.error || reports.error) { status.textContent = explain(requests.error || reports.error); return; }
 
-  const set = (id, status) => () => sb.from('reports').update({ status, verified_by: uid }).eq('id', id);
-  const decide = (id, status) => () => sb.from('reports').update({ status }).eq('id', id);
-  const card = (r, actions) => ({ head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`], actions });
+  section('#mine', 'Twoje wnioski', requests.data.filter(r => r.user_id === uid)
+    .map(r => ({ head: stories[r.story], lines: [states[r.status]] })));
+
   const by = s => reports.data.filter(r => r.status === s);
+  const set = (id, state) => () => sb.from('reports').update({ status: state, verified_by: uid }).eq('id', id);
+  const decide = (id, state) => () => sb.from('reports').update({ status: state }).eq('id', id);
+  const card = (r, actions) => ({ head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`], actions });
+  if (me.approved) section('#angel-work', 'Nowe zgłoszenia do weryfikacji', by('nowe').map(r =>
+    card(r, [['Zweryfikowane', 'yes', set(r.id, 'zweryfikowane')], ['Odrzuć', '', set(r.id, 'odrzucone')]])));
 
   if (admin) {
-    section('Konta do zatwierdzenia', waiting.data.map(p => ({
-      head: `${p.imie} ${p.nazwisko}`, lines: [`${p.email}, ${p.telefon}, ${p.miasto}`],
-      actions: [['Zatwierdź konto', 'yes', () => sb.from('profiles').update({ approved: true }).eq('id', p.id)]]
+    section('#admin-work', 'Wnioski o zostanie Aniołem', requests.data.filter(r => r.status === 'oczekuje').map(r => ({
+      head: `${r.profiles.imie} ${r.profiles.nazwisko}: ${stories[r.story]}`,
+      lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`, 'Przyjęcie daje też dostęp do nowych zgłoszeń.'],
+      actions: [['Przyjmij', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
     })));
-    section('Zweryfikowane, czekają na zatwierdzenie', by('zweryfikowane').map(r =>
+    section('#admin-work', 'Zweryfikowane zgłoszenia', by('zweryfikowane').map(r =>
       card(r, [['Zatwierdź', 'yes', decide(r.id, 'zatwierdzone')], ['Odrzuć', '', decide(r.id, 'odrzucone')]])));
   }
-  section('Nowe zgłoszenia', by('nowe').map(r =>
-    card(r, [['Zweryfikowane', 'yes', set(r.id, 'zweryfikowane')], ['Odrzuć', '', set(r.id, 'odrzucone')]])));
 }
 
-$('#refresh').addEventListener('click', loadPanel);
-$('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = 'logowanie'; });
-addEventListener('hashchange', route);
-/* po kliknięciu w link z e-maila biblioteka odczytuje sesję z adresu, potem otwieramy panel */
-if (fromEmail && sb) sb.auth.getSession().then(() => { location.hash = 'panel'; route(); });
-else route();
+$('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = 'logowanie'; await load(); });
+/* po zalogowaniu i wylogowaniu odświeżamy dane, przy zwykłym przejściu tylko widok */
+addEventListener('hashchange', async () => {
+  const session = sb ? (await sb.auth.getSession()).data.session : null;
+  if (!!session !== logged) await load(); else route();
+});
+/* link z e-maila: biblioteka odczytuje sesję z adresu, potem otwieramy konto */
+if (fromEmail && sb) sb.auth.getSession().then(() => { location.hash = 'konto'; load(); });
+else load();
