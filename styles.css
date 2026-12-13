@@ -180,3 +180,4 @@ dialog::backdrop{background:#000c}
 .card .state-bar{color:#fff;font-size:12px}.state-bar.oczekujaca{background:#ff9d0a;color:#111}.card .state-bar.oczekujaca{color:#111}.state-bar.zweryfikowana{background:#1b7f3b}
 .no-photo{position:absolute;inset:0 0 45px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#ff9d0a33,#0b1320 65%)}
 .no-photo svg{width:130px;height:70px;opacity:.6}
+.card>.no-photo{inset:0 0 45px;padding:0;background:radial-gradient(circle at 50% 40%,#ff9d0a33,#0b1320 65%)}
