@@ -22,6 +22,7 @@ function show() {
   $('#cover').hidden = !image; $('#nophoto').hidden = !!image;
   if (image) $('#cover').src = image;
   $('#nophoto span').textContent = verified ? 'Brak zdjęcia' : 'Zdjęcie pojawi się po weryfikacji';
+  renderLive(s);
   $('#cat').textContent = s.category; $('#demo').hidden = !s.demo;
   $('#title').textContent = s.title; $('#lead').textContent = s.lead || '';
   const paragraphs = verified ? (s.description || '').split('\n') : ['Pełny opis i zbiórka pojawią się, gdy opiekun potwierdzi zgłoszenie, a administrator zatwierdzi jego raport.'];
@@ -50,6 +51,18 @@ function show() {
   }));
   scrollTo(0, 0);
 }
+/* sekcja o transmisji; link do TikToka widać tylko wtedy, gdy administrator zatwierdził transmisję i jest ona aktywna */
+function renderLive(s) {
+  const box = $('#livebox');
+  box.hidden = s.status !== 'zweryfikowana';
+  if (box.hidden) return;
+  const chip = liveChip(s), on = chip.tagName === 'A', p = document.createElement('p');
+  p.textContent = on ? 'Anioł jest teraz na żywo z administracją Street Angel. Dołącz do transmisji na TikToku i dowiedz się więcej, komu pomagamy.'
+    : 'Czasem Anioł prowadzi transmisję na żywo z miejsca spotkania, za zgodą osoby potrzebującej. Gdy będzie aktywna, ikona zmieni kolor na zielony i pojawi się link do TikToka.';
+  box.className = 'livebox ' + (on ? 'on' : 'off');
+  box.replaceChildren(chip, p);
+  if (on) { const go = document.createElement('a'); go.className = 'btn solid'; go.textContent = 'Oglądaj na TikTok LIVE'; go.href = s.live_url; go.target = '_blank'; go.rel = 'noopener'; box.append(go); }
+}
 function open(title, text, extra = '') {
   $('#dt').textContent = title; $('#dp').textContent = text; $('#ds').textContent = extra;
   $('#info').showModal();
@@ -74,3 +87,11 @@ loadStories().then(({ stories, live }) => {
   addEventListener('hashchange', show);
   show();
 });
+/* status transmisji odświeżamy co pół minuty bez przeładowania strony */
+setInterval(async () => {
+  if (document.hidden || !story) return;
+  const { stories, live } = await loadStories();
+  if (!live) return;
+  const fresh = stories.find(x => x.slug === story.slug);
+  if (fresh) { story = fresh; list = stories; renderLive(fresh); }
+}, 30000);

@@ -181,3 +181,13 @@ dialog::backdrop{background:#000c}
 .no-photo{position:absolute;inset:0 0 45px;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#ff9d0a33,#0b1320 65%)}
 .no-photo svg{width:130px;height:70px;opacity:.6}
 .card>.no-photo{inset:0 0 45px;padding:0;background:radial-gradient(circle at 50% 40%,#ff9d0a33,#0b1320 65%)}
+
+.live-chip{display:inline-flex;align-items:center;gap:6px;font-family:inherit;font-weight:800;font-size:12px;line-height:1;letter-spacing:.06em;padding:6px 10px;border-radius:99px;border:1.5px solid;text-decoration:none}
+.live-chip svg{width:18px;height:18px;flex:none}
+.live-chip.off{color:#ff6b6b;border-color:#ff6b6b88;background:#0b1320e6}
+.live-chip.on{color:#fff;background:#1f9d55;border-color:#3ddc84;box-shadow:0 0 12px #3ddc8488;animation:glow 1.6s infinite}
+@keyframes glow{50%{box-shadow:0 0 4px #3ddc8444}}
+@media(prefers-reduced-motion:reduce){.live-chip.on{animation:none}}
+.card>.live-chip{position:absolute;top:10px;right:10px;z-index:2}
+.livebox{display:grid;gap:10px;justify-items:start;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:#0b1320}
+.livebox.on{border-color:#3ddc84;background:#1f9d5514}.livebox p{color:var(--muted)}.livebox.on p{color:#fff}

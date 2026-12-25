@@ -144,24 +144,6 @@ create policy "swój wniosek" on public.angel_requests for insert to authenticat
 create policy "własne wnioski lub administrator" on public.angel_requests for select to authenticated
   using (user_id = auth.uid() or public.is_admin());
 
--- to widzi publiczność: przed weryfikacją bez nazwiska, zdjęcia, opisu i kwot
-drop function if exists public.public_stories();
-create or replace function public.public_stories()
-returns table (slug text, status text, title text, category text, lead text, description text, image text,
-  goal int, raised int, ends_on date, guardian text, has_guardian boolean, demo boolean, accepting boolean)
-language sql stable security definer set search_path = '' as $$
-  select s.slug, s.status,
-    case when s.status = 'zweryfikowana' then s.title else s.public_title end, s.category,
-    case when s.status = 'zweryfikowana' then s.lead else s.public_summary end,
-    case when s.status = 'zweryfikowana' then s.description end,
-    case when s.status = 'zweryfikowana' then s.image end,
-    case when s.status = 'zweryfikowana' then s.goal end,
-    case when s.status = 'zweryfikowana' then s.raised end,
-    case when s.status = 'zweryfikowana' then s.ends_on end,
-    p.imie, s.guardian_id is not null, s.demo, s.requests_open
-  from public.stories s left join public.profiles p on p.id = s.guardian_id
-  where s.published order by s.created_at, s.id $$;
-
 create or replace function public.update_my_profile(p_imie text, p_nazwisko text, p_telefon text, p_miasto text)
 returns void language sql security definer set search_path = '' as $$
   update public.profiles set imie = left(p_imie, 80), nazwisko = left(p_nazwisko, 80),
@@ -209,7 +191,6 @@ revoke all on function public.remove_story_guardian(text, uuid) from public, ano
 
 revoke all on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) from public, anon;
 grant execute on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) to authenticated;
-grant execute on function public.public_stories() to anon, authenticated;
 
 -- === Raporty Opiekuna z wizyty (zdjęcia, filmy, dokumenty) ===
 create table if not exists public.guardian_reports (
@@ -427,3 +408,24 @@ begin
 end $$;
 revoke all on function public.live_start(bigint,text), public.live_reject(bigint,text), public.live_end(bigint,boolean,text), public.live_cancel(bigint) from public, anon;
 grant execute on function public.live_start(bigint,text), public.live_reject(bigint,text), public.live_end(bigint,boolean,text), public.live_cancel(bigint) to authenticated;
+
+-- === To widzi publiczność: przed weryfikacją bez nazwiska, zdjęcia, opisu i kwot; link do TikTok LIVE tylko podczas aktywnej transmisji ===
+drop function if exists public.public_stories();
+create or replace function public.public_stories()
+returns table (slug text, status text, title text, category text, lead text, description text, image text,
+  goal int, raised int, ends_on date, guardian text, has_guardian boolean, demo boolean, accepting boolean, live_url text)
+language sql stable security definer set search_path = '' as $$
+  select s.slug, s.status,
+    case when s.status = 'zweryfikowana' then s.title else s.public_title end, s.category,
+    case when s.status = 'zweryfikowana' then s.lead else s.public_summary end,
+    case when s.status = 'zweryfikowana' then s.description end,
+    case when s.status = 'zweryfikowana' then s.image end,
+    case when s.status = 'zweryfikowana' then s.goal end,
+    case when s.status = 'zweryfikowana' then s.raised end,
+    case when s.status = 'zweryfikowana' then s.ends_on end,
+    p.imie, s.guardian_id is not null, s.demo, s.requests_open,
+    case when s.status = 'zweryfikowana' then (select l.watch_url from public.live_sessions l
+      where l.story = s.slug and l.status = 'na_zywo' and l.watch_url <> '' order by l.started_at desc nulls last limit 1) end
+  from public.stories s left join public.profiles p on p.id = s.guardian_id
+  where s.published order by s.created_at, s.id $$;
+grant execute on function public.public_stories() to anon, authenticated;

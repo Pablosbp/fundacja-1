@@ -35,6 +35,8 @@ function card(s) {
   if (image) { const img = el('img'); img.src = image; img.alt = ''; li.append(img); }
   else { const ph = el('div', 'no-photo'); ph.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>'; li.append(ph); }
   if (s.demo) li.append(el('span', 'pill', 'Dane demonstracyjne'));
+  const chip = liveChip(s);
+  if (chip) li.append(chip);
   const body = el('div'), more = el('a', 'more', 'Czytaj więcej →');
   more.href = 'historia.html#' + encodeURIComponent(s.slug);
   more.append(el('span', 'sr', ': ' + s.title));

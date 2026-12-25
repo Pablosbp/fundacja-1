@@ -28,3 +28,17 @@ async function loadStories() {
     return { stories: await res.json(), live: true };
   } catch { return { stories: DEMO_STORIES, live: false }; }
 }
+
+/* kamera przy zweryfikowanych historiach: zielona, gdy trwa transmisja na TikTok LIVE; czerwona przekreślona, gdy nie */
+const TIKTOK_URL = /^https:\/\/((www|vm|vt|m)\.)?tiktok\.com\//;
+function liveChip(s) {
+  if (s.status !== 'zweryfikowana') return null;
+  const on = TIKTOK_URL.test(s.live_url || '');
+  const chip = document.createElement(on ? 'a' : 'span');
+  chip.className = 'live-chip ' + (on ? 'on' : 'off');
+  chip.innerHTML = `<svg aria-hidden="true"><use href="#${on ? 'live' : 'live-off'}"/></svg>`;
+  chip.append(on ? 'NA ŻYWO' : 'LIVE OFF');
+  if (on) { chip.href = s.live_url; chip.target = '_blank'; chip.rel = 'noopener'; chip.setAttribute('aria-label', 'Transmisja na żywo na TikToku: ' + s.title); }
+  else chip.title = 'Transmisja nie trwa teraz';
+  return chip;
+}
