@@ -132,8 +132,8 @@ create policy "administrator zatwierdza" on public.reports for update to authent
 drop policy if exists "opiekun swoje, administrator wszystkie" on public.stories;
 drop policy if exists "administrator dodaje historie" on public.stories;
 create policy "opiekun swoje, administrator wszystkie" on public.stories for select to authenticated
-  using (guardian_id = auth.uid() or public.is_admin()
-    or exists (select 1 from public.story_guardians g where g.story = slug and g.user_id = auth.uid()));
+  using (public.is_admin() or (status <> 'niezweryfikowana' and (guardian_id = auth.uid()
+    or exists (select 1 from public.story_guardians g where g.story = slug and g.user_id = auth.uid()))));
 drop policy if exists "swoje przypisania lub administrator" on public.story_guardians;
 create policy "swoje przypisania lub administrator" on public.story_guardians for select to authenticated
   using (user_id = auth.uid() or public.is_admin());

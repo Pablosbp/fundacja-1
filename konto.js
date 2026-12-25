@@ -415,7 +415,8 @@ async function load() {
   if (run !== turn) return;
   const guardRows = gr.error ? null : gr.data;
   const mySlugs = new Set([...(guardRows || []).filter(g => g.user_id === uid).map(g => g.story), ...visible.data.filter(s => s.guardian_id === uid).map(s => s.slug)]);
-  const mine = visible.data.filter(s => mySlugs.has(s.slug));
+  /* niezweryfikowane (ukryte) widzi tylko administrator w zakładce Administracja */
+  const mine = visible.data.filter(s => mySlugs.has(s.slug) && s.status !== 'niezweryfikowana');
   clearInterval(liveTimer); liveSlots = []; liveRows = null;
   const lv = await sb.from('live_sessions').select('*, profiles(imie,nazwisko)').order('created_at', { ascending: false }).limit(50);
   if (run !== turn) return;
