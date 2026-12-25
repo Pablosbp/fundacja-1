@@ -65,6 +65,12 @@ relacja.addEventListener('change', () => {
   relacjaInna.hidden = !other;
   relacjaInna.querySelector('input').required = other;
 });
+let myData = null;
+function fillReport() {
+  const rep = $('#f-zgloszenie');
+  if (myData && !rep.imie.value) rep.imie.value = myData.imie;
+  if (myData && !rep.kontakt.value) rep.kontakt.value = myData.email;
+}
 onSubmit('#f-zgloszenie', async (d, form) => {
   if (!logged) return 'Zaloguj się, aby zgłosić osobę.';
   const who = d.relacja === 'inne' ? (d.relacja_inna || '').trim() : d.relacja;
@@ -73,6 +79,7 @@ onSubmit('#f-zgloszenie', async (d, form) => {
   if (error) throw error;
   form.reset();
   relacjaInna.hidden = true;
+  fillReport();
   return 'Dziękujemy. Zgłoszenie zostało wysłane do weryfikacji.';
 });
 
@@ -353,9 +360,8 @@ async function load() {
   $('#admin-tab').hidden = !admin;
   for (const name of ['imie', 'nazwisko', 'telefon', 'miasto']) $(`#f-dane [name=${name}]`).value = me[name];
   /* dane do zgłoszenia podpowiadamy z konta */
-  const rep = $('#f-zgloszenie');
-  if (!rep.imie.value) rep.imie.value = me.imie;
-  if (!rep.kontakt.value) rep.kontakt.value = me.email;
+  myData = me;
+  fillReport();
 
   const [requests, visible, publicList, reports] = await Promise.all([
     sb.from('angel_requests').select('*, profiles(imie,nazwisko,email,telefon,miasto)').order('created_at', { ascending: false }),
