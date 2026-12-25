@@ -191,3 +191,12 @@ dialog::backdrop{background:#000c}
 .card>.live-chip{position:absolute;top:10px;right:10px;z-index:2}
 .livebox{display:grid;gap:10px;justify-items:start;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:#0b1320}
 .livebox.on{border-color:#3ddc84;background:#1f9d5514}.livebox p{color:var(--muted)}.livebox.on p{color:#fff}
+
+.angel-chip{display:inline-flex;align-items:center;gap:8px;max-width:calc(100% - 20px);padding:5px 12px 5px 6px;border-radius:99px;border:1.5px solid var(--o);background:#0a111ee8;color:#fff;font-family:inherit;text-align:left;box-shadow:0 0 14px #ff9d0a44;backdrop-filter:blur(3px)}
+.angel-chip>svg{width:30px;height:30px;flex:none;padding:3px;border-radius:50%;border:1.5px solid var(--o);background:#0b1320}
+.angel-chip>span{display:grid;gap:1px;min-width:0;line-height:1.1}.angel-chip small{color:var(--o);font-size:10.5px;font-weight:700}
+.angel-chip b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.angel-chip .count{font-style:normal;display:grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:99px;background:var(--o);color:#111;font-weight:800;font-size:13px;box-shadow:0 0 10px #ff9d0a99}
+button.angel-chip{cursor:pointer}
+.card>.angel-chip{position:absolute;left:10px;top:48px;z-index:2;padding:4px 10px 4px 5px}.card>.angel-chip>svg{width:26px;height:26px}
+#cover-angel .angel-chip{position:absolute;left:12px;bottom:12px;z-index:2}

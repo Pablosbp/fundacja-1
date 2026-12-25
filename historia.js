@@ -33,6 +33,9 @@ function show() {
   /* pasek i lista Aniołów tylko przy historii zweryfikowanej; pierwszy Anioł to ten, który pomógł ją zweryfikować */
   $('#angelbar').hidden = !(verified && s.has_guardian); $('#angel').textContent = s.guardian || 'Opiekun';
   renderAngels(s);
+  const ac = angelChip(s, 'button'), slot = $('#cover-angel');
+  if (ac) { ac.type = 'button'; ac.addEventListener('click', () => { const b = $('#angels'); b.scrollIntoView({ behavior: 'smooth', block: 'center' }); const t = b.querySelector('.count button'); if (t && t.getAttribute('aria-expanded') === 'false') t.click(); }); }
+  slot.replaceChildren(...(ac ? [ac] : []));
   const fund = verified && s.goal > 0;
   $('#jump').hidden = !fund;
   $('#zbiorka').hidden = !fund;

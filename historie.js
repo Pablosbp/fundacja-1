@@ -31,6 +31,21 @@ async function loadStories() {
 
 /* kamera przy zweryfikowanych historiach: zielona, gdy trwa transmisja na TikTok LIVE; czerwona przekreślona, gdy nie */
 const TIKTOK_URL = /^https:\/\/((www|vm|vt|m)\.)?tiktok\.com\//;
+/* „Mój Anioł” na zdjęciu zweryfikowanej historii; przy 2 i więcej Aniołach dochodzi okrągła ikonka z liczbą */
+function angelChip(s, tag = 'span') {
+  const names = Array.isArray(s.angels) && s.angels.length ? s.angels : (s.guardian ? [s.guardian] : []);
+  if (s.status !== 'zweryfikowana' || !names.length) return null;
+  const chip = document.createElement(tag);
+  chip.className = 'angel-chip';
+  chip.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>';
+  const t = document.createElement('span'), small = document.createElement('small'), b = document.createElement('b');
+  small.textContent = 'Mój Anioł'; b.textContent = names[0]; t.append(small, b); chip.append(t);
+  if (names.length > 1) {
+    const n = document.createElement('i'); n.className = 'count'; n.textContent = names.length;
+    chip.append(n); chip.setAttribute('aria-label', `Mój Anioł: ${names[0]}. Liczba Aniołów: ${names.length}`);
+  } else chip.setAttribute('aria-label', 'Mój Anioł: ' + names[0]);
+  return chip;
+}
 function liveChip(s) {
   if (s.status !== 'zweryfikowana') return null;
   const on = TIKTOK_URL.test(s.live_url || '');

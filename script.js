@@ -37,6 +37,8 @@ function card(s) {
   if (s.demo) li.append(el('span', 'pill', 'Dane demonstracyjne'));
   const chip = liveChip(s);
   if (chip) li.append(chip);
+  const ac = angelChip(s);
+  if (ac) li.append(ac);
   const body = el('div'), more = el('a', 'more', 'Czytaj więcej →');
   more.href = 'historia.html#' + encodeURIComponent(s.slug);
   more.append(el('span', 'sr', ': ' + s.title));
