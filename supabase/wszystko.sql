@@ -51,9 +51,9 @@ insert into public.stories (slug, public_title, public_summary, title, category,
  ('nadia','Rodzina w potrzebie','Zgłoszenie dotyczące rodziny. Czeka na weryfikację.','Mała Nadia i jej mama','Rodzina','Razem możemy więcej...',
   E'Nadia ma 6 lat i nie rozstaje się ze swoim misiem. Mieszka z mamą w wynajętym pokoju.\nMama Nadii straciła pracę i trudno jej opłacić czynsz i rachunki.\nChcemy pomóc im przetrwać zimę w ciepłym domu.', 8500, 5525, current_date + 30, 'images/story-nadia.webp', 'zweryfikowana', true),
  ('jan','Samotny senior','Zgłoszenie dotyczące starszej osoby. Czeka na weryfikację.','Pan Jan – samotność','Senior','Nie zostawiajmy go samego...',
-  E'Pan Jan od wielu lat mieszka sam.\nPotrzebuje rozmowy, pomocy w zakupach i drobnych napraw.', 3000, 0, null, 'images/story-jan.webp', 'niezweryfikowana', true),
+  E'Pan Jan od wielu lat mieszka sam.\nPotrzebuje rozmowy, pomocy w zakupach i drobnych napraw.', 3000, 0, null, 'images/story-jan.webp', 'oczekujaca', true),
  ('rodzina','Nowy start dla rodziny','Zgłoszenie dotyczące rodziny. Czeka na weryfikację.','Nowy start dla rodziny','Rodzina','Rodzina zasługuje na lepsze jutro...',
-  E'Rodzina przeprowadza się do nowego mieszkania i na początek nie ma prawie nic.', 6000, 0, null, 'images/story-rodzina.webp', 'niezweryfikowana', true)
+  E'Rodzina przeprowadza się do nowego mieszkania i na początek nie ma prawie nic.', 6000, 0, null, 'images/story-rodzina.webp', 'oczekujaca', true)
 on conflict (slug) do nothing;
 
 create table if not exists public.angel_requests (
@@ -143,7 +143,7 @@ drop policy if exists "swój wniosek" on public.angel_requests;
 drop policy if exists "własne wnioski lub administrator" on public.angel_requests;
 create or replace function public.story_accepts(p_slug text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select requests_open and published from public.stories where slug = p_slug), false) $$;
+  select coalesce((select requests_open and published and status <> 'niezweryfikowana' from public.stories where slug = p_slug), false) $$;
 create policy "swój wniosek" on public.angel_requests for insert to authenticated
   with check (user_id = auth.uid() and status = 'oczekuje' and public.story_accepts(story));
 create policy "własne wnioski lub administrator" on public.angel_requests for select to authenticated
@@ -173,8 +173,7 @@ returns void language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
   delete from public.story_guardians where story = p_slug;
-  update public.stories set guardian_id = null,
-    status = case when status = 'oczekujaca' then 'niezweryfikowana' else status end where slug = p_slug;
+  update public.stories set guardian_id = null where slug = p_slug;
   update public.angel_requests set status = 'odrzucone' where story = p_slug and status = 'przyjete';
 end $$;
 
@@ -187,9 +186,7 @@ begin
   delete from public.story_guardians where story = p_slug and user_id = p_user;
   update public.angel_requests set status = 'odrzucone' where story = p_slug and user_id = p_user and status = 'przyjete';
   select user_id into nxt from public.story_guardians where story = p_slug order by created_at limit 1;
-  update public.stories set guardian_id = nxt,
-    status = case when nxt is null and status = 'oczekujaca' then 'niezweryfikowana' else status end
-    where slug = p_slug and guardian_id is not distinct from p_user;
+  update public.stories set guardian_id = nxt where slug = p_slug and guardian_id is not distinct from p_user;
 end $$;
 grant execute on function public.remove_story_guardian(text, uuid) to authenticated;
 revoke all on function public.remove_story_guardian(text, uuid) from public, anon;
@@ -326,17 +323,16 @@ begin
   if not found then raise exception 'Nie ma takiej historii'; end if;
 end $$;
 
--- administrator przełącza niezweryfikowana <-> oczekująca; "zweryfikowana" daje tylko zatwierdzony raport
+-- administrator wycofuje (niezweryfikowana = ukryta) lub przywraca (oczekująca); "zweryfikowana" daje tylko zatwierdzony raport
 create or replace function public.admin_set_status(p_slug text, p_status text)
 returns void language plpgsql security definer set search_path = '' as $$
-declare cur text; has_g boolean;
+declare cur text;
 begin
   if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
   if p_status not in ('niezweryfikowana','oczekujaca') then raise exception 'Ten status nadaje się przez zatwierdzenie raportu'; end if;
-  select status, guardian_id is not null into cur, has_g from public.stories where slug = p_slug;
+  select status into cur from public.stories where slug = p_slug;
   if cur is null then raise exception 'Nie ma takiej historii'; end if;
   if cur = 'zweryfikowana' then raise exception 'Historia jest już zweryfikowana'; end if;
-  if p_status = 'oczekujaca' and not has_g then raise exception 'Najpierw przydziel opiekuna'; end if;
   update public.stories set status = p_status where slug = p_slug;
 end $$;
 revoke all on function public.admin_set_requests(text,boolean), public.admin_set_status(text,text) from public, anon;
@@ -432,5 +428,19 @@ language sql stable security definer set search_path = '' as $$
     case when s.status = 'zweryfikowana' then (select l.watch_url from public.live_sessions l
       where l.story = s.slug and l.status = 'na_zywo' and l.watch_url <> '' order by l.started_at desc nulls last limit 1) end
   from public.stories s left join public.profiles p on p.id = s.guardian_id
-  where s.published order by s.created_at, s.id $$;
+  where s.published and s.status <> 'niezweryfikowana' order by s.created_at, s.id $$;
 grant execute on function public.public_stories() to anon, authenticated;
+
+-- === Zatwierdzenie zgłoszenia: niezweryfikowana (widzi tylko administrator) -> oczekująca (publiczna, z funkcją „Zostań Aniołem”) ===
+create or replace function public.approve_story(p_slug text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare rid bigint;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  update public.stories set status = 'oczekujaca', published = true
+    where slug = p_slug and status = 'niezweryfikowana' returning report_id into rid;
+  if not found then raise exception 'Ta historia nie czeka na zatwierdzenie'; end if;
+  if rid is not null then update public.reports set status = 'zatwierdzone', verified_by = auth.uid() where id = rid; end if;
+end $$;
+revoke all on function public.approve_story(text) from public, anon;
+grant execute on function public.approve_story(text) to authenticated;

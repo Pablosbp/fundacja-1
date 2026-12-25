@@ -14,7 +14,7 @@ function explain(error) {
   if (/not authorized/i.test(m)) return 'Serwer nie może wysłać e-maila na ten adres.';
   if (/duplicate key/i.test(m)) return 'Takie zgłoszenie już wysłałeś.';
   if (/Podaj link do TikTok/i.test(m)) return 'Wklej link do swojego TikTok LIVE (zaczyna się od https://www.tiktok.com/).';
-  if (/Najpierw przydziel/i.test(m)) return 'Najpierw zatwierdź Anioła dla tej historii.';
+  if (/nie czeka na zatwierdzenie/i.test(m)) return 'Ta historia została już zatwierdzona.';
   if (/row-level security/i.test(m)) return 'Nie masz do tego uprawnień albo ta opcja jest wyłączona.';
   if (/ma już opiekuna/i.test(m)) return 'Ta historia ma już opiekuna.';
   if (/schema cache|does not exist|Could not find/i.test(m)) return 'Baza nie jest jeszcze przygotowana.';
@@ -113,7 +113,7 @@ onSubmit('#f-historia', async (d, form) => {
   if (error) throw error;
   form.reset();
   await load();
-  return 'Dodano. Historia jest na stronie jako niezweryfikowana.';
+  return 'Dodano. Historia jest niezweryfikowana i widzisz ją tylko Ty. Zatwierdź ją w sekcji Historie.';
 });
 
 /* widoki */
@@ -485,10 +485,14 @@ async function load() {
       extra,
       actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_report', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_report', { p_id: r.id, p_accept: false, p_note: note.value })]] };
   }));
-  section('#admin-work', 'Zgłoszone osoby', reports.data.map(r => ({
-    head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}. Kim jest dla tej osoby: ${r.relacja || 'nie podano'}`, 'Historia z tego zgłoszenia czeka w sekcji Historie jako niezweryfikowana i ukryta. Ustaw tam cel i zaznacz „Widoczna na stronie”, potem kliknij Obsłużone.'],
-    actions: [['Obsłużone', 'yes', () => sb.from('reports').update({ status: 'zatwierdzone' }).eq('id', r.id)], ['Odrzuć', '', () => sb.from('reports').update({ status: 'odrzucone' }).eq('id', r.id)]]
-  })));
+  section('#admin-work', 'Zgłoszone osoby (niezweryfikowane)', reports.data.map(r => {
+    const story = visible.data.find(s => s.report_id === r.id);
+    return { head: `${r.rodzaj}: ${r.miejsce}`,
+      lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}. Kim jest dla tej osoby: ${r.relacja || 'nie podano'}`,
+        'Ta historia jest niezweryfikowana i widzisz ją tylko Ty. Po zatwierdzeniu pojawi się na stronie jako Oczekująca, z możliwością zostania Aniołem.'],
+      actions: [...(story ? [['Zatwierdź', 'yes', () => sb.rpc('approve_story', { p_slug: story.slug })]] : []),
+        ['Odrzuć', '', () => sb.from('reports').update({ status: 'odrzucone' }).eq('id', r.id)]] };
+  }));
   section('#admin-work', 'Historie', visible.data.map(s => {
     const guardian = publicList.data.find(p => p.slug === s.slug)?.guardian;
     const angels = guardRows ? guardRows.filter(g => g.story === s.slug) : [];
@@ -500,11 +504,11 @@ async function load() {
     l1.append(goal); l2.append(ends); l3.prepend(shown);
     extra.append(l1, l2, l3);
     return { head: s.title, extra,
-      lines: [`Status: ${STORY_STATUS[s.status].label}${s.published ? '' : ' (ukryta, czeka na Twoją decyzję)'}`, s.requests_open ? 'Prośby o Anioła: przyjmowane' : 'Prośby o Anioła: wyłączone (przycisk ukryty na stronie)', angels.length ? `Aniołowie: ${angels.map((g, i) => liveName(g) + (g.user_id === s.guardian_id ? ' (pierwszy)' : '')).join(', ')}` : s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
+      lines: [`Status: ${STORY_STATUS[s.status].label}${s.status === 'niezweryfikowana' ? ' (widoczna tylko dla Ciebie)' : s.published ? '' : ' (ukryta)'}`, s.requests_open ? 'Prośby o Anioła: przyjmowane' : 'Prośby o Anioła: wyłączone (przycisk ukryty na stronie)', angels.length ? `Aniołowie: ${angels.map((g, i) => liveName(g) + (g.user_id === s.guardian_id ? ' (pierwszy)' : '')).join(', ')}` : s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
       actions: [
         [s.requests_open ? 'Wyłącz prośby o Anioła' : 'Włącz prośby o Anioła', '', () => sb.rpc('admin_set_requests', { p_slug: s.slug, p_open: !s.requests_open })],
-        ...(s.status === 'niezweryfikowana' ? [['Zmień status na Oczekująca', '', () => sb.rpc('admin_set_status', { p_slug: s.slug, p_status: 'oczekujaca' })]] : []),
-        ...(s.status === 'oczekujaca' ? [['Zmień status na Niezweryfikowana', '', () => sb.rpc('admin_set_status', { p_slug: s.slug, p_status: 'niezweryfikowana' })]] : []),
+        ...(s.status === 'niezweryfikowana' ? [['Zatwierdź: pokaż jako Oczekująca', 'yes', () => sb.rpc('approve_story', { p_slug: s.slug })]] : []),
+        ...(s.status === 'oczekujaca' ? [['Wycofaj do Niezweryfikowanej (ukryj)', '', () => sb.rpc('admin_set_status', { p_slug: s.slug, p_status: 'niezweryfikowana' })]] : []),
         ['Zapisz', 'yes', () => sb.rpc('admin_edit_story', { p_slug: s.slug, p_goal: goal.value ? +goal.value : null, p_ends_on: ends.value || null, p_published: shown.checked })],
         ...(angels.length ? angels.map(g => [`Odbierz opiekę: ${liveName(g)}`, '', () => sb.rpc('remove_story_guardian', { p_slug: s.slug, p_user: g.user_id })])
           : s.guardian_id ? [['Odbierz opiekę', '', () => sb.rpc('remove_guardian', { p_slug: s.slug })]] : [])] };
