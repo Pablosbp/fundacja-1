@@ -13,8 +13,9 @@ function explain(error) {
   if (/rate limit/i.test(m)) return 'Za dużo prób. Spróbuj za kilka minut.';
   if (/not authorized/i.test(m)) return 'Serwer nie może wysłać e-maila na ten adres.';
   if (/duplicate key/i.test(m)) return 'Takie zgłoszenie już wysłałeś.';
+  if (/Podaj link do TikTok/i.test(m)) return 'Wklej link do swojego TikTok LIVE (zaczyna się od https://www.tiktok.com/).';
   if (/Najpierw przydziel/i.test(m)) return 'Najpierw zatwierdź Anioła dla tej historii.';
-  if (/row-level security/i.test(m)) return 'Ta historia nie przyjmuje już próśb o Anioła.';
+  if (/row-level security/i.test(m)) return 'Nie masz do tego uprawnień albo ta opcja jest wyłączona.';
   if (/ma już opiekuna/i.test(m)) return 'Ta historia ma już opiekuna.';
   if (/schema cache|does not exist|Could not find/i.test(m)) return 'Baza nie jest jeszcze przygotowana.';
   return 'Nie udało się. ' + m;
@@ -206,6 +207,68 @@ function reportForm(uid, slug) {
   return form;
 }
 
+/* STREET LIVE: transmisję prowadzi administracja na TikTok LIVE; Anioł dostaje link od administratora */
+const TIKTOK = /^https:\/\/((www|vm|vt|m)\.)?tiktok\.com\//;
+const savedTikTok = () => { try { return localStorage.getItem('tiktokLive') || ''; } catch { return ''; } };
+let liveRows = null, liveSlots = [], liveTimer = 0;
+
+function liveButton(label, cls, run) {
+  const b = el('button', label, cls);
+  b.addEventListener('click', async () => {
+    b.disabled = true;
+    const { error } = await run();
+    if (error) $('#status').textContent = explain(error);
+    await refreshLive(true);
+  });
+  return b;
+}
+const liveName = r => `${r.profiles?.imie || ''} ${r.profiles?.nazwisko || ''}`.trim() || 'Anioł';
+
+/* blok w panelu Anioła; odtwarzamy go tylko wtedy, gdy zmienił się stan, żeby nie kasować zaznaczonej zgody */
+function liveBox(slug, uid) {
+  const box = el('div', '', 'verify live');
+  let last = null;
+  const render = force => {
+    const mine = (liveRows || []).find(r => r.story === slug && r.user_id === uid && ['prosba', 'na_zywo'].includes(r.status));
+    const sig = liveRows === null ? 'brak' : mine ? `${mine.id}:${mine.status}` : 'wolne';
+    if (sig === last && !force) return;
+    last = sig;
+    box.replaceChildren(el('h3', 'STREET LIVE'));
+    if (liveRows === null) { box.append(el('p', 'Street Live będzie dostępny po aktualizacji bazy.', 'state')); return; }
+    if (!mine) {
+      const form = el('form'), tick = document.createElement('input'), label = el('label', '', 'check'), go = el('button', 'Poproś o transmisję na żywo', 'btn solid');
+      Object.assign(tick, { type: 'checkbox', required: true });
+      label.append(tick, el('span', 'Osoba potrzebująca pomocy (oraz każdy, kto będzie widoczny lub słyszalny, a w przypadku dzieci ich opiekunowie) wyraziła zgodę na PUBLICZNĄ transmisję na żywo na TikToku, którą widzowie mogą oglądać i nagrywać, oraz na rozmowę z administratorem Street Angel.'));
+      form.append(label, go);
+      form.addEventListener('submit', async e => {
+        e.preventDefault(); go.disabled = true;
+        const { error } = await sb.from('live_sessions').insert({ story: slug, consent: true });
+        if (error) $('#status').textContent = explain(error);
+        await refreshLive(true);
+      });
+      box.append(el('p', 'Za zgodą osoby potrzebującej możesz wejść na żywo prosto z miejsca spotkania, porozmawiać z nami i zweryfikować historię tego samego dnia.'),
+        el('p', 'TikTok LIVE jest publiczny. Najpierw ustal zgodę z osobą na miejscu i nie pokazuj twarzy dzieci, adresu ani dokumentów bez wyraźnej zgody.'), form);
+    } else if (mine.status === 'prosba') {
+      box.append(el('p', 'Prośba wysłana. Czekaj, aż administrator rozpocznie transmisję. Ten ekran odświeży się sam.', 'state'),
+        liveButton('Anuluj prośbę', '', () => sb.rpc('live_cancel', { p_id: mine.id })));
+    } else {
+      const join = el('a', 'Wejdź na TikTok LIVE Street Angel', 'btn solid');
+      join.href = TIKTOK.test(mine.watch_url) ? mine.watch_url : '#'; join.target = '_blank'; join.rel = 'noopener';
+      box.append(el('p', 'Administracja jest na żywo. Otwórz TikTok LIVE i poproś o dołączenie jako gość. Administrator Cię zaakceptuje.', 'state'), join,
+        liveButton('Zakończ', '', () => sb.rpc('live_cancel', { p_id: mine.id })));
+    }
+  };
+  render();
+  liveSlots.push(render);
+  return box;
+}
+
+async function refreshLive(force) {
+  const { data, error } = await sb.from('live_sessions').select('*, profiles(imie,nazwisko)').order('created_at', { ascending: false }).limit(50);
+  liveRows = error ? null : data;
+  liveSlots.forEach(render => render(force));
+}
+
 function storyCard(s, uid, reports) {
   const box = el('article', '', 'story-box');
   box.append(statusBar(s.status), el('h2', s.title), el('p', `${s.category}. Cel: ${s.goal ? s.goal.toLocaleString('pl-PL') + ' zł' : 'ustala administrator'}`));
@@ -225,7 +288,9 @@ function storyCard(s, uid, reports) {
       el('p', 'Zdjęcia, nagrania i dokumenty zbieraj tylko za wcześniejszą zgodą. W wersji testowej dodawaj wyłącznie przykładowe pliki.'),
       reportForm(uid, s.slug));
   }
-  box.append(link, verify);
+  if (s.guardian_id !== uid) verify.replaceChildren(el('h3', 'Jesteś dodatkowym Aniołem tej historii'),
+    el('p', 'Weryfikację prowadzi pierwszy Anioł. Ty możesz prowadzić transmisję STREET LIVE podczas spotkania.'));
+  box.append(link, verify, liveBox(s.slug, uid));
   return box;
 }
 
@@ -243,6 +308,11 @@ function media(paths, urls) {
     wrap.append(link);
   });
   return wrap;
+}
+
+function startLivePolling() {
+  clearInterval(liveTimer);
+  if (liveRows !== null && liveSlots.length) liveTimer = setInterval(() => { if (!document.hidden) refreshLive(); }, 8000);
 }
 
 let turn = 0;
@@ -288,7 +358,16 @@ async function load() {
     (data || []).forEach(f => f.signedUrl && urls.set(f.path, f.signedUrl));
   }
 
-  const mine = visible.data.filter(s => s.guardian_id === uid);
+  /* kilku Aniołów na historię; przed aktualizacją bazy działa pierwszy Anioł */
+  const gr = await sb.from('story_guardians').select('*, profiles(imie,nazwisko)').order('created_at');
+  if (run !== turn) return;
+  const guardRows = gr.error ? null : gr.data;
+  const mySlugs = new Set([...(guardRows || []).filter(g => g.user_id === uid).map(g => g.story), ...visible.data.filter(s => s.guardian_id === uid).map(s => s.slug)]);
+  const mine = visible.data.filter(s => mySlugs.has(s.slug));
+  clearInterval(liveTimer); liveSlots = []; liveRows = null;
+  const lv = await sb.from('live_sessions').select('*, profiles(imie,nazwisko)').order('created_at', { ascending: false }).limit(50);
+  if (run !== turn) return;
+  liveRows = lv.error ? null : lv.data;
   $('#guard-tab').hidden = !mine.length;
   for (const [k, v] of [['Imię i nazwisko', `${me.imie} ${me.nazwisko}`], ['E-mail', me.email], ['Telefon', me.telefon], ['Miejscowość', me.miasto],
     ['Rola', admin ? 'Administrator' : mine.length ? 'Opiekun historii (Anioł)' : 'Użytkownik']]) $('#me').append(el('dt', k), el('dd', v));
@@ -305,13 +384,43 @@ async function load() {
   const own = requests.data.filter(r => r.user_id === uid);
   if (own.length) section('#mine', 'Twoje zgłoszenia na opiekuna', own.map(r => ({ head: titleOf(r.story), lines: [states[r.status]] })));
 
+  startLivePolling();
   if (!admin) return;
   const taken = slug => !!visible.data.find(s => s.slug === slug)?.guardian_id;
+  if (liveRows !== null) {
+    const box = el('div', '', 'live-admin');
+    let last = null;
+    const render = force => {
+      const active = liveRows.filter(r => ['prosba', 'na_zywo'].includes(r.status));
+      const sig = active.map(r => `${r.id}:${r.status}`).join();
+      if (sig === last && !force) return;
+      last = sig;
+      box.replaceChildren();
+      const list = el('ul', '', 'list');
+      active.forEach(r => {
+        const li = el('li'), note = el('input'), row = el('div', '', 'row'), url = el('input');
+        note.maxLength = 500; note.placeholder = 'Notatka (opcjonalnie)';
+        Object.assign(url, { type: 'url', maxLength: 300, placeholder: 'Link do Twojego TikTok LIVE', value: r.status === 'na_zywo' ? r.watch_url : savedTikTok() });
+        const open = r.status === 'na_zywo' && TIKTOK.test(r.watch_url) ? Object.assign(el('a', 'Otwórz TikTok LIVE', 'btn line small'), { href: r.watch_url, target: '_blank', rel: 'noopener' }) : el('span');
+        li.append(el('h3', `${liveName(r)}: ${titleOf(r.story)}`),
+          el('p', r.status === 'prosba' ? 'Prosi o transmisję. Anioł potwierdził zgodę osoby na miejscu.' : 'Transmisja trwa.', 'state'),
+          el('p', r.status === 'prosba' ? 'Włącz TikTok LIVE, wklej tu link do niego i kliknij Rozpocznij. Anioł dostanie link i poprosi o dołączenie jako gość, a Ty go zaakceptujesz w TikToku.' : 'Zaakceptuj Anioła w TikToku, gdy poprosi o dołączenie.'), r.status === 'prosba' ? url : open, note);
+        if (r.status === 'prosba') row.append(liveButton('Rozpocznij transmisję', 'yes', () => { if (!TIKTOK.test(url.value.trim())) return { error: { message: 'Podaj link do TikTok LIVE' } }; try { localStorage.setItem('tiktokLive', url.value.trim()); } catch {} return sb.rpc('live_start', { p_id: r.id, p_url: url.value.trim() }); }), liveButton('Odrzuć', '', () => sb.rpc('live_reject', { p_id: r.id, p_note: note.value })));
+        else row.append(liveButton('Zakończ i zweryfikuj historię', 'yes', () => sb.rpc('live_end', { p_id: r.id, p_verify: true, p_note: note.value })), liveButton('Zakończ bez weryfikacji', '', () => sb.rpc('live_end', { p_id: r.id, p_verify: false, p_note: note.value })));
+        li.append(row); list.append(li);
+      });
+      if (!active.length) list.append(el('li', 'Brak aktywnych próśb o transmisję.'));
+      box.append(list);
+    };
+    render();
+    liveSlots.push(render);
+    $('#admin-work').append(el('h2', 'STREET LIVE'), box);
+  }
   section('#admin-work', 'Zgłoszenia na opiekuna', requests.data.filter(r => r.status === 'oczekuje').map(r => ({
     head: `${r.profiles.imie} ${r.profiles.nazwisko}: ${titleOf(r.story)}`,
     lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`,
-      taken(r.story) ? 'Ta historia ma już opiekuna. Możesz tylko odrzucić albo najpierw odebrać opiekę.' : 'Przyjęty opiekun zobaczy pełny opis tej historii.'],
-    actions: [...(taken(r.story) ? [] : [['Zatwierdź', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })]]), ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
+      taken(r.story) ? 'Ta historia ma już pierwszego Anioła. Zatwierdzenie doda tę osobę jako kolejnego Anioła (z dostępem do pełnego opisu i STREET LIVE).' : 'Przyjęty opiekun zobaczy pełny opis tej historii.'],
+    actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
   })));
   if (!visitList) $('#admin-work').append(el('h2', 'Raporty opiekunów'), el('p', 'Uruchom w Supabase nowy plik wszystko.sql, żeby włączyć raporty.'));
   else section('#admin-work', 'Raporty opiekunów', waiting.map(r => {
@@ -330,6 +439,7 @@ async function load() {
   })));
   section('#admin-work', 'Historie', visible.data.map(s => {
     const guardian = publicList.data.find(p => p.slug === s.slug)?.guardian;
+    const angels = guardRows ? guardRows.filter(g => g.story === s.slug) : [];
     const extra = el('div', '', 'edit'), goal = el('input'), ends = el('input'), shown = el('input');
     Object.assign(goal, { type: 'number', min: 1, max: 10000000, value: s.goal ?? '', placeholder: 'Cel (zł)' });
     Object.assign(ends, { type: 'date', value: s.ends_on || '' });
@@ -338,13 +448,14 @@ async function load() {
     l1.append(goal); l2.append(ends); l3.prepend(shown);
     extra.append(l1, l2, l3);
     return { head: s.title, extra,
-      lines: [`Status: ${STORY_STATUS[s.status].label}${s.published ? '' : ' (ukryta, czeka na Twoją decyzję)'}`, s.requests_open ? 'Prośby o Anioła: przyjmowane' : 'Prośby o Anioła: wyłączone (przycisk ukryty na stronie)', s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
+      lines: [`Status: ${STORY_STATUS[s.status].label}${s.published ? '' : ' (ukryta, czeka na Twoją decyzję)'}`, s.requests_open ? 'Prośby o Anioła: przyjmowane' : 'Prośby o Anioła: wyłączone (przycisk ukryty na stronie)', angels.length ? `Aniołowie: ${angels.map((g, i) => liveName(g) + (g.user_id === s.guardian_id ? ' (pierwszy)' : '')).join(', ')}` : s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
       actions: [
         [s.requests_open ? 'Wyłącz prośby o Anioła' : 'Włącz prośby o Anioła', '', () => sb.rpc('admin_set_requests', { p_slug: s.slug, p_open: !s.requests_open })],
         ...(s.status === 'niezweryfikowana' ? [['Zmień status na Oczekująca', '', () => sb.rpc('admin_set_status', { p_slug: s.slug, p_status: 'oczekujaca' })]] : []),
         ...(s.status === 'oczekujaca' ? [['Zmień status na Niezweryfikowana', '', () => sb.rpc('admin_set_status', { p_slug: s.slug, p_status: 'niezweryfikowana' })]] : []),
         ['Zapisz', 'yes', () => sb.rpc('admin_edit_story', { p_slug: s.slug, p_goal: goal.value ? +goal.value : null, p_ends_on: ends.value || null, p_published: shown.checked })],
-        ...(s.guardian_id ? [['Odbierz opiekę', '', () => sb.rpc('remove_guardian', { p_slug: s.slug })]] : [])] };
+        ...(angels.length ? angels.map(g => [`Odbierz opiekę: ${liveName(g)}`, '', () => sb.rpc('remove_story_guardian', { p_slug: s.slug, p_user: g.user_id })])
+          : s.guardian_id ? [['Odbierz opiekę', '', () => sb.rpc('remove_guardian', { p_slug: s.slug })]] : [])] };
   }));
 }
 

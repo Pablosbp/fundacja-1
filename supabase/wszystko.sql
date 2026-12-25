@@ -65,6 +65,16 @@ alter table public.angel_requests drop constraint if exists angel_requests_story
 alter table public.angel_requests drop constraint if exists angel_requests_story_fk;
 alter table public.angel_requests add constraint angel_requests_story_fk foreign key (story) references public.stories(slug) on delete cascade;
 
+-- Aniołowie historii: pierwszy to stories.guardian_id (weryfikacja, raport), kolejni dochodzą tutaj
+create table if not exists public.story_guardians (
+  story text not null references public.stories(slug) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (story, user_id)
+);
+insert into public.story_guardians (story, user_id)
+  select slug, guardian_id from public.stories where guardian_id is not null on conflict do nothing;
+
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -90,9 +100,10 @@ alter table public.profiles enable row level security;
 alter table public.reports enable row level security;
 alter table public.stories enable row level security;
 alter table public.angel_requests enable row level security;
+alter table public.story_guardians enable row level security;
 
-revoke all on public.profiles, public.reports, public.stories, public.angel_requests from anon, authenticated;
-grant select on public.profiles, public.reports, public.stories, public.angel_requests to authenticated;
+revoke all on public.profiles, public.reports, public.stories, public.angel_requests, public.story_guardians from anon, authenticated;
+grant select on public.profiles, public.reports, public.stories, public.angel_requests, public.story_guardians to authenticated;
 grant insert (imie, kontakt, miejsce, rodzaj, opis) on public.reports to anon, authenticated;
 grant update (status) on public.reports to authenticated;
 grant insert (public_title, public_summary, title, category, lead, description, goal, ends_on) on public.stories to authenticated;
@@ -116,7 +127,11 @@ create policy "administrator zatwierdza" on public.reports for update to authent
 drop policy if exists "opiekun swoje, administrator wszystkie" on public.stories;
 drop policy if exists "administrator dodaje historie" on public.stories;
 create policy "opiekun swoje, administrator wszystkie" on public.stories for select to authenticated
-  using (guardian_id = auth.uid() or public.is_admin());
+  using (guardian_id = auth.uid() or public.is_admin()
+    or exists (select 1 from public.story_guardians g where g.story = slug and g.user_id = auth.uid()));
+drop policy if exists "swoje przypisania lub administrator" on public.story_guardians;
+create policy "swoje przypisania lub administrator" on public.story_guardians for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
 create policy "administrator dodaje historie" on public.stories for insert to authenticated with check (public.is_admin());
 
 drop policy if exists "swój wniosek" on public.angel_requests;
@@ -162,20 +177,35 @@ begin
   if who is null then raise exception 'Wniosek został już rozpatrzony'; end if;
   if p_accept then
     update public.stories set guardian_id = who where slug = which and guardian_id is null;
-    if not found then raise exception 'Ta historia ma już opiekuna'; end if;
+    insert into public.story_guardians (story, user_id) values (which, who) on conflict do nothing;
   end if;
 end $$;
 
 create or replace function public.remove_guardian(p_slug text)
 returns void language plpgsql security definer set search_path = '' as $$
-declare who uuid;
 begin
   if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
-  select guardian_id into who from public.stories where slug = p_slug;
+  delete from public.story_guardians where story = p_slug;
   update public.stories set guardian_id = null,
     status = case when status = 'oczekujaca' then 'niezweryfikowana' else status end where slug = p_slug;
-  update public.angel_requests set status = 'odrzucone' where story = p_slug and user_id = who and status = 'przyjete';
+  update public.angel_requests set status = 'odrzucone' where story = p_slug and status = 'przyjete';
 end $$;
+
+-- odbiera opiekę jednej osobie; gdy był to pierwszy Anioł, jego rolę przejmuje najstarszy z pozostałych
+create or replace function public.remove_story_guardian(p_slug text, p_user uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare nxt uuid;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  delete from public.story_guardians where story = p_slug and user_id = p_user;
+  update public.angel_requests set status = 'odrzucone' where story = p_slug and user_id = p_user and status = 'przyjete';
+  select user_id into nxt from public.story_guardians where story = p_slug order by created_at limit 1;
+  update public.stories set guardian_id = nxt,
+    status = case when nxt is null and status = 'oczekujaca' then 'niezweryfikowana' else status end
+    where slug = p_slug and guardian_id is not distinct from p_user;
+end $$;
+grant execute on function public.remove_story_guardian(text, uuid) to authenticated;
+revoke all on function public.remove_story_guardian(text, uuid) from public, anon;
 
 revoke all on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) from public, anon;
 grant execute on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) to authenticated;
@@ -325,3 +355,75 @@ begin
 end $$;
 revoke all on function public.admin_set_requests(text,boolean), public.admin_set_status(text,text) from public, anon;
 grant execute on function public.admin_set_requests(text,boolean), public.admin_set_status(text,text) to authenticated;
+
+-- === STREET LIVE: transmisja na żywo z miejsca spotkania, za zgodą osoby potrzebującej ===
+create table if not exists public.live_sessions (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  story text not null references public.stories(slug) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  watch_url text not null default '' check (watch_url = '' or watch_url ~ '^https://((www|vm|vt|m)[.])?tiktok[.]com/'),
+  consent boolean not null check (consent),
+  status text not null default 'prosba' check (status in ('prosba','na_zywo','zakonczona','odrzucona','anulowana')),
+  started_at timestamptz, ended_at timestamptz,
+  note text not null default '' check (char_length(note) <= 500)
+);
+create unique index if not exists one_active_live on public.live_sessions (user_id, story) where status in ('prosba','na_zywo');
+alter table public.live_sessions enable row level security;
+revoke all on public.live_sessions from anon, authenticated;
+grant select on public.live_sessions to authenticated;
+grant insert (story, consent) on public.live_sessions to authenticated;
+drop policy if exists "live: Anioł tej historii prosi o transmisję" on public.live_sessions;
+drop policy if exists "live: widzi autor i administrator" on public.live_sessions;
+create policy "live: Anioł tej historii prosi o transmisję" on public.live_sessions for insert to authenticated
+  with check (user_id = auth.uid() and status = 'prosba' and consent
+    and exists (select 1 from public.story_guardians g where g.story = live_sessions.story and g.user_id = auth.uid()));
+create policy "live: widzi autor i administrator" on public.live_sessions for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+-- administrator podaje link do swojego TikTok LIVE, na który wejdzie Anioł
+create or replace function public.live_start(p_id bigint, p_url text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  if p_url is null or p_url !~ '^https://((www|vm|vt|m)[.])?tiktok[.]com/' then raise exception 'Podaj link do TikTok LIVE (zaczyna się od https://www.tiktok.com/)'; end if;
+  update public.live_sessions set status = 'na_zywo', started_at = now(), watch_url = left(p_url, 300) where id = p_id and status = 'prosba';
+  if not found then raise exception 'Ta prośba została już rozpatrzona'; end if;
+end $$;
+
+create or replace function public.live_reject(p_id bigint, p_note text default '') returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  update public.live_sessions set status = 'odrzucona', ended_at = now(), note = left(coalesce(p_note,''), 500)
+    where id = p_id and status = 'prosba';
+  if not found then raise exception 'Ta prośba została już rozpatrzona'; end if;
+end $$;
+
+-- koniec transmisji; opcjonalnie od razu zweryfikowanie historii (tego samego dnia)
+create or replace function public.live_end(p_id bigint, p_verify boolean default false, p_note text default '') returns void
+language plpgsql security definer set search_path = '' as $$
+declare which text;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  update public.live_sessions set status = 'zakonczona', ended_at = now(), note = left(coalesce(p_note,''), 500)
+    where id = p_id and status = 'na_zywo' returning story into which;
+  if which is null then raise exception 'Ta transmisja nie jest już na żywo'; end if;
+  if p_verify then
+    if exists (select 1 from public.stories where slug = which and goal is null) then
+      raise exception 'Najpierw ustaw cel zbiórki w sekcji Historie';
+    end if;
+    update public.stories set status = 'zweryfikowana', published = true where slug = which and guardian_id is not null;
+    if not found then raise exception 'Najpierw przydziel opiekuna'; end if;
+  end if;
+end $$;
+
+create or replace function public.live_cancel(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.live_sessions set status = 'anulowana', ended_at = now()
+    where id = p_id and user_id = auth.uid() and status in ('prosba','na_zywo');
+  if not found then raise exception 'Nie ma takiej aktywnej transmisji'; end if;
+end $$;
+revoke all on function public.live_start(bigint,text), public.live_reject(bigint,text), public.live_end(bigint,boolean,text), public.live_cancel(bigint) from public, anon;
+grant execute on function public.live_start(bigint,text), public.live_reject(bigint,text), public.live_end(bigint,boolean,text), public.live_cancel(bigint) to authenticated;
