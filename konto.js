@@ -206,7 +206,7 @@ function reportForm(uid, slug) {
 
 function storyCard(s, uid, reports) {
   const box = el('article', '', 'story-box');
-  box.append(statusBar(s.status), el('h2', s.title), el('p', `${s.category}. Cel: ${s.goal.toLocaleString('pl-PL')} zł`));
+  box.append(statusBar(s.status), el('h2', s.title), el('p', `${s.category}. Cel: ${s.goal ? s.goal.toLocaleString('pl-PL') + ' zł' : 'ustala administrator'}`));
   s.description.split('\n').forEach(t => box.append(el('p', t)));
   const link = el('a', 'Zobacz stronę historii', 'btn line small');
   link.href = 'historia.html#' + encodeURIComponent(s.slug);
@@ -293,7 +293,7 @@ async function load() {
   $('#my-stories').append(...(mine.length ? mine.map(s => storyCard(s, uid, visitList)) : [el('p', 'Nie masz jeszcze historii pod opieką.')]));
 
   const select = $('#f-aniol [name=story]'), chosen = select.value;
-  select.replaceChildren(new Option('Wybierz historię', ''), ...publicList.data.filter(s => !s.has_guardian).map(s => new Option(s.title, s.slug)));
+  select.replaceChildren(new Option('Wybierz historię', ''), ...publicList.data.map(s => new Option(s.has_guardian ? `${s.title} (ma już Anioła, decyduje administrator)` : s.title, s.slug)));
   select.value = chosen;
   let wanted = '';
   try { wanted = sessionStorage.getItem('story') || ''; } catch {}
@@ -304,10 +304,12 @@ async function load() {
   if (own.length) section('#mine', 'Twoje zgłoszenia na opiekuna', own.map(r => ({ head: titleOf(r.story), lines: [states[r.status]] })));
 
   if (!admin) return;
+  const taken = slug => !!visible.data.find(s => s.slug === slug)?.guardian_id;
   section('#admin-work', 'Zgłoszenia na opiekuna', requests.data.filter(r => r.status === 'oczekuje').map(r => ({
     head: `${r.profiles.imie} ${r.profiles.nazwisko}: ${titleOf(r.story)}`,
-    lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`, 'Przyjęty opiekun zobaczy pełny opis tej historii.'],
-    actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
+    lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`,
+      taken(r.story) ? 'Ta historia ma już opiekuna. Możesz tylko odrzucić albo najpierw odebrać opiekę.' : 'Przyjęty opiekun zobaczy pełny opis tej historii.'],
+    actions: [...(taken(r.story) ? [] : [['Zatwierdź', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })]]), ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
   })));
   if (!visitList) $('#admin-work').append(el('h2', 'Raporty opiekunów'), el('p', 'Uruchom w Supabase nowy plik wszystko.sql, żeby włączyć raporty.'));
   else section('#admin-work', 'Raporty opiekunów', waiting.map(r => {
@@ -321,13 +323,22 @@ async function load() {
       actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_report', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_report', { p_id: r.id, p_accept: false, p_note: note.value })]] };
   }));
   section('#admin-work', 'Zgłoszone osoby', reports.data.map(r => ({
-    head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`, 'Po dodaniu historii w formularzu niżej oznacz zgłoszenie jako obsłużone.'],
+    head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`, 'Historia z tego zgłoszenia czeka w sekcji Historie jako niezweryfikowana i ukryta. Ustaw tam cel i zaznacz „Widoczna na stronie”, potem kliknij Obsłużone.'],
     actions: [['Obsłużone', 'yes', () => sb.from('reports').update({ status: 'zatwierdzone' }).eq('id', r.id)], ['Odrzuć', '', () => sb.from('reports').update({ status: 'odrzucone' }).eq('id', r.id)]]
   })));
   section('#admin-work', 'Historie', visible.data.map(s => {
     const guardian = publicList.data.find(p => p.slug === s.slug)?.guardian;
-    return { head: s.title, lines: [`Status: ${STORY_STATUS[s.status].label}`, s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
-      actions: s.guardian_id ? [['Odbierz opiekę', '', () => sb.rpc('remove_guardian', { p_slug: s.slug })]] : [] };
+    const extra = el('div', '', 'edit'), goal = el('input'), ends = el('input'), shown = el('input');
+    Object.assign(goal, { type: 'number', min: 1, max: 10000000, value: s.goal ?? '', placeholder: 'Cel (zł)' });
+    Object.assign(ends, { type: 'date', value: s.ends_on || '' });
+    Object.assign(shown, { type: 'checkbox', checked: s.published });
+    const l1 = el('label', 'Cel zbiórki (zł)'), l2 = el('label', 'Zbiórka do dnia'), l3 = el('label', 'Widoczna na stronie', 'check');
+    l1.append(goal); l2.append(ends); l3.prepend(shown);
+    extra.append(l1, l2, l3);
+    return { head: s.title, extra,
+      lines: [`Status: ${STORY_STATUS[s.status].label}${s.published ? '' : ' (ukryta, czeka na Twoją decyzję)'}`, s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
+      actions: [['Zapisz', 'yes', () => sb.rpc('admin_edit_story', { p_slug: s.slug, p_goal: goal.value ? +goal.value : null, p_ends_on: ends.value || null, p_published: shown.checked })],
+        ...(s.guardian_id ? [['Odbierz opiekę', '', () => sb.rpc('remove_guardian', { p_slug: s.slug })]] : [])] };
   }));
 }
 

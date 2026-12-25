@@ -239,3 +239,60 @@ create policy "raporty: czyta autor i administrator" on storage.objects for sele
 create policy "raporty: autor usuwa niewysłane" on storage.objects for delete to authenticated
   using (bucket_id = 'raporty' and split_part(name, '/', 1) = auth.uid()::text
     and not exists (select 1 from public.guardian_reports r where storage.objects.name = any (r.files)));
+
+-- === Zgłoszenie pomocy tworzy historię "niezweryfikowaną" (ukrytą do decyzji administratora) ===
+alter table public.stories alter column goal drop not null;
+alter table public.stories add column if not exists report_id bigint unique references public.reports(id) on delete set null;
+
+create or replace function public.story_from_report() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.stories (public_title, public_summary, title, category, description, published, report_id)
+  values ('Zgłoszenie: ' || left(new.rodzaj, 40),
+    'Zgłoszenie dotyczące: ' || left(new.rodzaj, 40) || '. Czeka na weryfikację.',
+    left(new.rodzaj || ' – ' || new.miejsce, 100), left(new.rodzaj, 40), new.opis, false, new.id);
+  return new;
+end $$;
+drop trigger if exists on_report_created on public.reports;
+create trigger on_report_created after insert on public.reports for each row execute function public.story_from_report();
+
+-- administrator: ręczna kontrola nad historią (cel, termin, widoczność na stronie)
+create or replace function public.admin_edit_story(p_slug text, p_goal int, p_ends_on date, p_published boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  if p_goal is not null and p_goal not between 1 and 10000000 then raise exception 'Cel musi być od 1 do 10000000 zł'; end if;
+  update public.stories set goal = p_goal, ends_on = p_ends_on, published = p_published where slug = p_slug;
+  if not found then raise exception 'Nie ma takiej historii'; end if;
+end $$;
+revoke all on function public.admin_edit_story(text,int,date,boolean) from public, anon;
+grant execute on function public.admin_edit_story(text,int,date,boolean) to authenticated;
+
+-- zatwierdzenie raportu wymaga ustawionego celu zbiórki
+create or replace function public.decide_report(p_id bigint, p_accept boolean, p_note text default '')
+returns void language plpgsql security definer set search_path = '' as $$
+declare who uuid; which text;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  update public.guardian_reports set status = case when p_accept then 'zatwierdzony' else 'odrzucony' end,
+    admin_note = left(coalesce(p_note, ''), 500)
+    where id = p_id and status = 'oczekuje' returning user_id, story into who, which;
+  if who is null then raise exception 'Raport został już rozpatrzony'; end if;
+  if p_accept then
+    if exists (select 1 from public.stories where slug = which and goal is null) then
+      raise exception 'Najpierw ustaw cel zbiórki w sekcji Historie';
+    end if;
+    update public.stories set status = 'zweryfikowana', published = true where slug = which and guardian_id = who;
+    if not found then raise exception 'Autor raportu nie jest już opiekunem tej historii'; end if;
+  end if;
+end $$;
+
+-- odrzucone zgłoszenie chowa swoją historię
+create or replace function public.hide_rejected_report_story() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status = 'odrzucone' then update public.stories set published = false where report_id = new.id and guardian_id is null; end if;
+  return new;
+end $$;
+drop trigger if exists on_report_rejected on public.reports;
+create trigger on_report_rejected after update of status on public.reports for each row execute function public.hide_rejected_report_story();
