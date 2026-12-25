@@ -73,6 +73,12 @@ function liveChip(s) {
   return chip;
 }
 
+/* kolejność: najpierw zweryfikowane (od najnowszej), potem pozostałe (od najnowszej); baza daje od najstarszej */
+function sortStories(list) {
+  const newest = list.slice().reverse();
+  return [...newest.filter(s => s.status === 'zweryfikowana'), ...newest.filter(s => s.status !== 'zweryfikowana')];
+}
+
 /* karta historii: strona główna i lista wszystkich historii */
 const h = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 function storyCard(s) {

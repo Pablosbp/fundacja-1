@@ -14,4 +14,4 @@ $$('[data-filter]').forEach(b => {
   b.addEventListener('click', () => { filter = b.dataset.filter; $$('[data-filter]').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
 });
 $('#q').addEventListener('input', draw);
-loadStories().then(({ stories }) => { all = stories.slice().reverse(); draw(); });
+loadStories().then(({ stories }) => { all = sortStories(stories); draw(); });

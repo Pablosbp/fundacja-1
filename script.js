@@ -49,8 +49,6 @@ function renderAnglesBanner() {
 }
 function render(filter) {
   cards = all.filter(s => !filter || s.status === filter).slice(0, SHOWN).map(card);
-  $('#see-all').hidden = all.length <= SHOWN;
-  $('#see-all').href = 'wszystkie-historie.html' + (filter ? '#' + filter : '');
   track.replaceChildren(...cards);
   $('.empty').hidden = cards.length > 0;
   dots.replaceChildren(...cards.map((_, i) => {
@@ -68,4 +66,7 @@ $$('[data-filter]').forEach(b => b.addEventListener('click', () => {
 $('.slider>.prev').addEventListener('click', () => go(index - 1));
 $('.slider>.next').addEventListener('click', () => go(index + 1));
 track.addEventListener('scrollend', () => { index = Math.round(track.scrollLeft / step()); mark(); });
-Promise.all([loadStories(), loadAngelsList()]).then(([{ stories }, list]) => { all = stories.slice().reverse(); angels = list; renderAnglesBanner(); render($('[data-filter][aria-pressed=true]').dataset.filter); });
+Promise.all([loadStories(), loadAngelsList()]).then(([{ stories }, list]) => { all = sortStories(stories); angels = list; renderAnglesBanner();
+  /* start: 3 najnowsze zweryfikowane; gdy żadnej jeszcze nie ma, pokazujemy oczekujące */
+  if (!all.some(s => s.status === 'zweryfikowana')) $$('[data-filter]').forEach(x => x.setAttribute('aria-pressed', x.dataset.filter === 'oczekujaca'));
+  render($('[data-filter][aria-pressed=true]').dataset.filter); });
