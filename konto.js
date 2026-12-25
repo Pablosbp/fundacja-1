@@ -151,6 +151,68 @@ function el(tag, text, cls) {
   if (cls) n.className = cls;
   return n;
 }
+/* administrator: do 3 zdjęć tła strony głównej (karuzela). Zdjęcie jest zmniejszane i zapisywane jako WebP. */
+async function heroEditor() {
+  const box = el('div', '', 'hero-ed'), SBU = 'https://xvbtglmwzsmlqgpmvacw.supabase.co/storage/v1/object/public/strona/';
+  const toWebp = async file => {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / bmp.width);
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.85));
+    if (!blob) throw new Error('Nie udało się przygotować zdjęcia');
+    return blob;
+  };
+  const draw = async () => {
+    const { data, error } = await sb.from('site_hero').select('slot,path,alt').order('slot');
+    box.replaceChildren(el('h2', 'Zdjęcia strony głównej'));
+    if (error) { box.append(el('p', 'Uruchom w Supabase nowy plik wszystko.sql, żeby włączyć zmianę zdjęć.')); return; }
+    box.append(el('p', 'Do 3 zdjęć w karuzeli tła na górze strony głównej. Najlepiej zdjęcie poziome, z osobami po prawej stronie. Jeśli nie dodasz żadnego, zostaje zdjęcie domyślne. Dodawaj tylko zdjęcia, do których masz prawa, a osoby widoczne na nich wyraziły zgodę na publikację.', 'hint'));
+    const msg = el('p', '', 'state'); msg.setAttribute('role', 'status');
+    const grid = el('div', '', 'hero-grid');
+    for (let slot = 1; slot <= 3; slot++) {
+      const row = (data || []).find(r => r.slot === slot), card = el('div', '', 'hero-slot');
+      card.append(el('h3', `Zdjęcie ${slot}`));
+      if (row) { const im = el('img'); im.src = SBU + row.path; im.alt = row.alt || ''; card.append(im); }
+      else card.append(el('p', slot === 1 ? 'Puste: pokazuje się zdjęcie domyślne.' : 'Puste.', 'state'));
+      const file = Object.assign(el('input'), { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+      const alt = Object.assign(el('input'), { type: 'text', maxLength: 200, placeholder: 'Opis zdjęcia (dla czytników ekranu)', value: row?.alt || '' });
+      const save = el('button', row ? 'Zmień zdjęcie' : 'Dodaj zdjęcie', 'btn solid'), del = el('button', 'Usuń', 'btn line');
+      const lf = el('label', 'Plik zdjęcia'), la = el('label', 'Opis');
+      lf.append(file); la.append(alt);
+      save.addEventListener('click', async () => {
+        if (!file.files[0] && !(row && alt.value !== (row.alt || ''))) { msg.textContent = 'Wybierz plik zdjęcia.'; return; }
+        save.disabled = del.disabled = true; msg.textContent = 'Zapisuję…';
+        try {
+          let path = row?.path;
+          if (file.files[0]) {
+            if (file.files[0].size > 15 * 1024 * 1024) throw new Error('Zdjęcie jest za duże (maks. 15 MB).');
+            const blob = await toWebp(file.files[0]);
+            path = `hero-${slot}-${Date.now()}.webp`;
+            const up = await sb.storage.from('strona').upload(path, blob, { contentType: 'image/webp' });
+            if (up.error) throw up.error;
+          }
+          const { error: e2 } = await sb.rpc('admin_set_hero', { p_slot: slot, p_path: path, p_alt: alt.value.trim() });
+          if (e2) throw e2;
+          if (row && path !== row.path) await sb.storage.from('strona').remove([row.path]);
+          await draw();
+        } catch (e) { msg.textContent = explain(e); save.disabled = del.disabled = false; }
+      });
+      del.addEventListener('click', async () => {
+        if (!row) return;
+        save.disabled = del.disabled = true;
+        const { error: e3 } = await sb.rpc('admin_clear_hero', { p_slot: slot });
+        if (e3) { msg.textContent = explain(e3); save.disabled = del.disabled = false; return; }
+        await sb.storage.from('strona').remove([row.path]);
+        await draw();
+      });
+      card.append(lf, la, save); if (row) card.append(del);
+      grid.append(card);
+    }
+    box.append(grid, msg);
+  };
+  await draw();
+  return box;
+}
 function section(target, title, items) {
   const list = el('ul', '', 'list');
   items.forEach(({ head, lines, extra, actions = [] }) => {
@@ -497,6 +559,7 @@ async function load() {
     liveSlots.push(render);
     $('#admin-work').append(el('h2', 'STREET LIVE'), box);
   }
+  if (admin) $('#admin-work').append(await heroEditor());
   section('#admin-work', 'Zgłoszenia na opiekuna', requests.data.filter(r => r.status === 'oczekuje').map(r => ({
     head: `${r.profiles.imie} ${r.profiles.nazwisko}: ${titleOf(r.story)}`,
     lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`,

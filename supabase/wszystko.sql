@@ -662,3 +662,44 @@ grant execute on function public.update_my_angel_profile(boolean,text), public.t
   public.peer_info(uuid), public.send_message(uuid,text), public.my_conversations(), public.conversation(uuid), public.unread_messages(),
   public.block_user(uuid), public.unblock_user(uuid), public.report_conversation(uuid,text), public.admin_message_reports(),
   public.admin_read_reported(bigint), public.admin_close_message_report(bigint) to authenticated;
+
+-- ===== ZDJĘCIA TŁA STRONY GŁÓWNEJ (do 3, zmienia administrator) =====
+create table if not exists public.site_hero (
+  slot int primary key check (slot between 1 and 3),
+  path text not null check (path ~ '^hero-[1-3]-[0-9]+[.]webp$'),
+  alt text not null default '' check (char_length(alt) <= 200),
+  updated_at timestamptz not null default now()
+);
+alter table public.site_hero enable row level security;
+revoke all on public.site_hero from anon, authenticated;
+grant select on public.site_hero to anon, authenticated;
+drop policy if exists "hero: wszyscy widzą" on public.site_hero;
+create policy "hero: wszyscy widzą" on public.site_hero for select to anon, authenticated using (true);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('strona', 'strona', true, 5242880, array['image/webp','image/jpeg','image/png'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+drop policy if exists "strona: administrator dodaje" on storage.objects;
+drop policy if exists "strona: administrator usuwa" on storage.objects;
+create policy "strona: administrator dodaje" on storage.objects for insert to authenticated
+  with check (bucket_id = 'strona' and public.is_admin() and name ~ '^hero-[1-3]-[0-9]+[.]webp$');
+create policy "strona: administrator usuwa" on storage.objects for delete to authenticated
+  using (bucket_id = 'strona' and public.is_admin());
+
+create or replace function public.admin_set_hero(p_slot int, p_path text, p_alt text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  if p_slot not between 1 and 3 then raise exception 'Niepoprawne miejsce zdjęcia'; end if;
+  if p_path !~ ('^hero-' || p_slot || '-[0-9]+[.]webp$') then raise exception 'Niepoprawny plik'; end if;
+  insert into public.site_hero (slot, path, alt) values (p_slot, p_path, left(coalesce(p_alt, ''), 200))
+    on conflict (slot) do update set path = excluded.path, alt = excluded.alt, updated_at = now();
+end $$;
+create or replace function public.admin_clear_hero(p_slot int) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  delete from public.site_hero where slot = p_slot;
+end $$;
+revoke all on function public.admin_set_hero(int, text, text), public.admin_clear_hero(int) from public, anon;
+grant execute on function public.admin_set_hero(int, text, text), public.admin_clear_hero(int) to authenticated;

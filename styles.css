@@ -244,3 +244,16 @@ button.angel-chip{cursor:pointer}
 .seg-wrap{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:0 16px 12px}
 .seg-all{margin-left:auto}
 @media(min-width:760px){.seg-wrap{justify-content:space-between;gap:10px;margin:0 8px 14px}}
+
+/* karuzela zdjęć tła (hero.js): płynne przenikanie */
+.hero-slide{opacity:0;transition:opacity 1s ease}.hero-slide.on{opacity:1}
+.hero-dots{position:absolute;left:0;right:0;bottom:6px;z-index:3;display:flex;justify-content:center;gap:4px;pointer-events:none}
+.hero-dots button{pointer-events:auto;width:30px;height:30px;border:0;background:transparent;position:relative;padding:0}
+.hero-dots button::after{content:"";position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#ffffff66}
+.hero-dots button[aria-current=true]::after{background:var(--o);box-shadow:0 0 8px var(--o)}
+@media(prefers-reduced-motion:reduce){.hero-slide{transition:none}}
+
+.hero-ed{margin:18px 0}.hero-grid{display:grid;gap:12px}.hero-slot{padding:14px;border:1px solid #ff9d0a55;border-radius:16px;background:#0b1424}
+.hero-slot img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:8px 0}.hero-slot label{display:block;margin:8px 0}.hero-slot input[type=text]{width:100%}
+.hero-slot .btn{margin:6px 6px 0 0}
+@media(min-width:900px){.hero-grid{grid-template-columns:repeat(3,1fr)}}
