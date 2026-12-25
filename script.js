@@ -20,7 +20,7 @@ $$('[data-close]').forEach(b => b.addEventListener('click', () => b.closest('dia
 
 /* historie: pobranie, filtr statusu, karuzela */
 const track = $('.carousel'), dots = $('.dots');
-let all = [], cards = [], index = 0;
+let all = [], cards = [], index = 0, angels = [];
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 const step = () => cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1;
 const mark = () => [...dots.children].forEach((d, i) => d.setAttribute('aria-current', i === index));
@@ -46,10 +46,31 @@ function card(s) {
   li.append(body);
   return li;
 }
+/* baner „Nasze Anioły”: ostatni element karuzeli, prowadzi do listy Aniołów */
+function angelsCard() {
+  const li = el('li', 'card angels-card');
+  li.innerHTML = '<svg class="ac-wings" aria-hidden="true"><use href="#wings"/></svg>';
+  const body = el('div'), n = angels.length;
+  const count = n ? `${n} ${n === 1 ? 'Anioł' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'Anioły' : 'Aniołów')}, którzy pomagają` : 'Ludzie, którzy pomagają';
+  const faces = el('span', 'ac-faces');
+  angels.slice(0, 5).forEach((a, i) => {
+    const f = el('i', 'ac-face', (a.name || 'A').trim().charAt(0).toUpperCase());
+    f.style.zIndex = 10 - i;
+    f.title = a.name;
+    if (a.online) f.append(el('b', 'dot on'));
+    faces.append(f);
+  });
+  if (n > 5) faces.append(el('i', 'ac-face more-n', '+' + (n - 5)));
+  const more = el('a', 'more', 'Zobacz wszystkich →');
+  more.href = 'aniolowie.html';
+  body.append(el('h3', '', 'NASZE ANIOŁY'), el('p', '', count), faces, more);
+  li.append(body);
+  return li;
+}
 function render(filter) {
-  cards = all.filter(s => !filter || s.status === filter).map(card);
+  cards = [...all.filter(s => !filter || s.status === filter).map(card), angelsCard()];
   track.replaceChildren(...cards);
-  $('.empty').hidden = cards.length > 0;
+  $('.empty').hidden = cards.length > 1;
   dots.replaceChildren(...cards.map((_, i) => {
     const d = el('button');
     d.setAttribute('aria-label', `Historia ${i + 1}`);
@@ -65,4 +86,4 @@ $$('[data-filter]').forEach(b => b.addEventListener('click', () => {
 $('.slider>.prev').addEventListener('click', () => go(index - 1));
 $('.slider>.next').addEventListener('click', () => go(index + 1));
 track.addEventListener('scrollend', () => { index = Math.round(track.scrollLeft / step()); mark(); });
-loadStories().then(({ stories }) => { all = stories; render($('[data-filter][aria-pressed=true]').dataset.filter); });
+Promise.all([loadStories(), loadAngelsList()]).then(([{ stories }, list]) => { all = stories; angels = list; render($('[data-filter][aria-pressed=true]').dataset.filter); });

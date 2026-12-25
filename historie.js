@@ -29,6 +29,19 @@ async function loadStories() {
   } catch { return { stories: DEMO_STORIES, live: false }; }
 }
 
+/* lista Aniołów do banera „Nasze Anioły”; przy błędzie baner pokazuje się bez awatarów */
+async function loadAngelsList() {
+  try {
+    const key = 'sb_publishable_0IcmisY-2NQp2FJobj1mJQ_xKuKep-J';
+    const res = await fetch('https://xvbtglmwzsmlqgpmvacw.supabase.co/rest/v1/rpc/public_angels', {
+      method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(6000)
+    });
+    if (!res.ok) throw new Error(res.status);
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows : [];
+  } catch { return []; }
+}
+
 /* kamera przy zweryfikowanych historiach: zielona, gdy trwa transmisja na TikTok LIVE; czerwona przekreślona, gdy nie */
 const TIKTOK_URL = /^https:\/\/((www|vm|vt|m)\.)?tiktok\.com\//;
 /* „Mój Anioł” na zdjęciu zweryfikowanej historii; przy 2 i więcej Aniołach dochodzi okrągła ikonka z liczbą */

@@ -205,3 +205,14 @@ button.angel-chip{cursor:pointer}
 [hidden]{display:none!important}
 .badge{margin-left:8px;background:var(--o);color:#111;border-radius:99px;font-size:12px;font-weight:800;padding:1px 8px}
 .convo{display:grid;gap:6px;margin-top:8px}.convo p{background:#060b14;border-radius:8px;padding:6px 10px;color:var(--muted)}
+
+/* baner „Nasze Anioły” w karuzeli */
+.angels-card{background:radial-gradient(circle at 50% 22%,#ff9d0a44,#0b1320 62%);border-color:#ff9d0a88;box-shadow:0 0 26px #ff9d0a26}
+.angels-card .ac-wings{position:absolute;left:50%;top:14px;width:116px;height:72px;transform:translateX(-50%);color:var(--o);filter:drop-shadow(0 0 14px var(--o))}
+.angels-card>div{text-align:center;background:none;padding:0 14px 14px}
+.angels-card h3{font:400 28px/1 H,cursive;letter-spacing:.02em;color:#fff}.angels-card p{margin:4px 0 8px}
+.ac-faces{display:flex;justify-content:center;gap:0;margin-bottom:10px;min-height:34px}
+.ac-face{position:relative;width:34px;height:34px;margin-left:-8px;border-radius:50%;border:2px solid var(--o);background:#060b14;display:grid;place-items:center;font-style:normal;font-weight:800;color:var(--o);box-shadow:0 0 8px #ff9d0a66}
+.ac-face:first-child{margin-left:0}.ac-face.more-n{color:#111;background:var(--o)}
+.ac-face .dot{position:absolute;right:-3px;bottom:-1px;width:11px;height:11px;margin:0;border:2px solid #0b1320}
+.angels-card .more{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:6px 20px;border-radius:99px;background:var(--o);color:#111;font-weight:800;box-shadow:0 0 14px #ff9d0a66}
