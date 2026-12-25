@@ -3,11 +3,11 @@
   const steps = [
     ['Zgoda', 'Anioł pyta osobę potrzebującą o zgodę na publiczną transmisję. Bez zgody nie ma LIVE.',
       '<path d="M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z"/><path d="M8.500 12l2.500 2.500 4.500-5"/>'],
-    ['Prośba', 'W panelu zaznaczasz zgodę i klikasz „Poproś o transmisję na żywo”.',
+    ['Prośba', 'W panelu wybierasz, jak chcesz pomóc, zaznaczasz zgodę i wysyłasz prośbę o STREET LIVE.',
       '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10.500l5-3v9l-5-3z"/>'],
-    ['Na żywo', 'Administracja startuje TikTok LIVE. Dołączasz jako gość i rozmawiacie razem z osobą.',
+    ['Na żywo', 'Po akceptacji dostajesz link do TikTok LIVE administracji. Łączycie się i razem dostarczacie pomoc.',
       '<circle cx="12" cy="12" r="2.500"/><path d="M7.500 7.500a6.400 6.400 0 000 9M16.500 7.500a6.400 6.400 0 010 9M4.500 4.500a10.600 10.600 0 000 15M19.500 4.500a10.600 10.600 0 010 15"/>'],
-    ['Weryfikacja', 'Po transmisji historia zostaje zweryfikowana. Wtedy ruszają zbiórka i skrzydła.',
+    ['Efekt', 'Pierwszy Anioł weryfikuje w ten sposób historię oczekującą. Kolejni pokazują swoją pomoc.',
       '<path d="M12 21s-7-4.400-7-10a4 4 0 017-2.500A4 4 0 0119 11c0 5.600-7 10-7 10z"/>']
   ];
   const phone = `<svg class="sl-phone" viewBox="0 0 140 220" aria-hidden="true" focusable="false">
@@ -24,7 +24,8 @@
     <div class="sl-stage">${phone}</div>
     <div class="sl-body">
       <p class="sl-head"><b>STREET LIVE</b><span class="sl-live"><i></i>LIVE</span></p>
-      <p class="sl-tag">Najszybsza droga do weryfikacji: pomagasz na żywo, razem z nami.</p>
+      <p class="sl-tag">Pomagasz na żywo, razem z nami.</p>
+      <div class="sl-modes"><p><b>Historia oczekująca</b>STREET LIVE pomaga ją zweryfikować. Prowadzi go pierwszy Anioł.</p><p><b>Historia zweryfikowana</b>Nie wymaga kolejnej weryfikacji. Kolejny Anioł, po zgodzie administratora, może poprosić o STREET LIVE i pokazać, jak pomaga od siebie: żywność, odzież, zabawki.</p></div>
       <ol class="sl-steps">${steps.map(([t, d, ic], i) => `<li style="--i:${i}"><span class="sl-orb"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg></span><span class="sl-txt"><b>${i + 1}. ${t}</b>${d}</span></li>`).join('')}</ol>
       <p class="sl-note">Transmisja zawsze za zgodą osoby potrzebującej. TikTok LIVE jest publiczny, więc nie pokazujemy twarzy dzieci ani adresów bez wyraźnej zgody.</p>
     </div></div>`;

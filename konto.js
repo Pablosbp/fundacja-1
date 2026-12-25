@@ -249,10 +249,12 @@ function liveButton(label, cls, run) {
   });
   return b;
 }
+const HELP = { weryfikacja: 'Weryfikacja historii', zywnosc: 'Żywność', odziez: 'Odzież', zabawki: 'Zabawki', inne: 'Inna pomoc' };
 const liveName = r => `${r.profiles?.imie || ''} ${r.profiles?.nazwisko || ''}`.trim() || 'Anioł';
 
 /* blok w panelu Anioła; odtwarzamy go tylko wtedy, gdy zmienił się stan, żeby nie kasować zaznaczonej zgody */
-function liveBox(slug, uid) {
+function liveBox(slug, uid, status) {
+  const verified = status === 'zweryfikowana';
   const box = el('div', '', 'live');
   let last = null;
   const render = force => {
@@ -264,20 +266,33 @@ function liveBox(slug, uid) {
     icon.setAttribute('class', 'live-icon'); icon.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#live'); icon.append(use);
     const head = el('h3', '', 'live-head');
     head.append(icon, 'STREET LIVE', mine?.status === 'na_zywo' ? el('span', 'NA ŻYWO', 'badge on') : el('span', 'LIVE', 'badge'));
-    box.replaceChildren(head, el('p', mine?.status === 'na_zywo' ? 'Administracja czeka na Ciebie' : 'Najszybsza droga do weryfikacji', 'state'));
+    box.replaceChildren(head, el('p', mine?.status === 'na_zywo' ? 'Administracja czeka na Ciebie' : verified ? 'Pokaż na żywo, jak pomagasz' : 'Najszybsza droga do weryfikacji tej historii', 'state'));
+    if (mine) box.append(el('p', `Cel transmisji: ${HELP[mine.help_type] || HELP.weryfikacja}${mine.help_note ? '. ' + mine.help_note : ''}`, 'state'));
     if (liveRows === null) { box.append(el('p', 'Street Live będzie dostępny po aktualizacji bazy.', 'state')); return; }
     if (!mine) {
-      const form = el('form'), tick = document.createElement('input'), label = el('label', '', 'check'), go = el('button', 'Poproś o transmisję na żywo', 'btn solid');
+      const form = el('form'), tick = document.createElement('input'), label = el('label', '', 'check'), go = el('button', verified ? 'Wyślij prośbę o STREET LIVE' : 'Poproś o transmisję na żywo', 'btn solid');
       Object.assign(tick, { type: 'checkbox', required: true });
       label.append(tick, el('span', 'Osoba potrzebująca pomocy (oraz każdy, kto będzie widoczny lub słyszalny, a w przypadku dzieci ich opiekunowie) wyraziła zgodę na PUBLICZNĄ transmisję na żywo na TikToku, którą widzowie mogą oglądać i nagrywać, oraz na rozmowę z administratorem Street Angel.'));
+      /* przy historii zweryfikowanej Anioł wybiera, jak chce pomóc; przy oczekującej transmisja służy weryfikacji */
+      let kind = null, more = null;
+      if (verified) {
+        kind = el('select'); [['zywnosc', 'Żywność'], ['odziez', 'Odzież'], ['zabawki', 'Zabawki'], ['inne', 'Inna pomoc']].forEach(([v, t]) => kind.append(Object.assign(el('option', t), { value: v })));
+        more = Object.assign(el('textarea'), { rows: 3, maxLength: 300, placeholder: 'Opisz krótko, jak chcesz pomóc (np. przywiozę obiady na tydzień)' });
+        const l1 = el('label', 'Jak chcesz pomóc?'), l2 = el('label', 'Opis (opcjonalnie)');
+        l1.append(kind); l2.append(more); form.append(l1, l2);
+      }
       form.append(label, go);
       form.addEventListener('submit', async e => {
         e.preventDefault(); go.disabled = true;
-        const { error } = await sb.from('live_sessions').insert({ story: slug, consent: true });
+        const row = { story: slug, consent: true };
+        if (verified) Object.assign(row, { help_type: kind.value, help_note: more.value.trim() });
+        const { error } = await sb.from('live_sessions').insert(row);
         if (error) $('#status').textContent = explain(error);
         await refreshLive(true);
       });
-      box.append(el('p', 'Za zgodą osoby potrzebującej wejdź na żywo prosto z miejsca spotkania, porozmawiaj z nami i zweryfikuj historię nawet tego samego dnia. Zacznij od zapytania osoby o zgodę: to Twoja najważniejsza rola jako Anioła.'),
+      box.append(el('p', verified
+          ? 'Ta historia jest już zweryfikowana i nie wymaga kolejnej weryfikacji. Chcesz pomóc od siebie, np. dowieźć żywność, odzież albo zabawki? Wyślij prośbę o STREET LIVE: po akceptacji dostaniesz link, połączysz się z administracją i wspólnie pokażecie, jak wspierasz tę osobę.'
+          : 'Za zgodą osoby potrzebującej wejdź na żywo prosto z miejsca spotkania, porozmawiaj z nami i pomóż zweryfikować tę historię nawet tego samego dnia. Zacznij od zapytania osoby o zgodę: to Twoja najważniejsza rola jako Anioła.'),
         el('p', 'TikTok LIVE jest publiczny. Najpierw ustal zgodę z osobą na miejscu i nie pokazuj twarzy dzieci, adresu ani dokumentów bez wyraźnej zgody.'), form);
     } else if (mine.status === 'prosba') {
       box.append(el('p', 'Prośba wysłana. Czekaj, aż administrator rozpocznie transmisję. Ten ekran odświeży się sam.', 'state'),
@@ -321,8 +336,8 @@ function storyCard(s, uid, reports) {
       reportForm(uid, s.slug));
   }
   if (s.guardian_id !== uid) verify.replaceChildren(el('h3', 'Jesteś dodatkowym Aniołem tej historii'),
-    el('p', 'Weryfikację prowadzi pierwszy Anioł. Ty możesz prowadzić transmisję STREET LIVE podczas spotkania.'));
-  box.append(link, liveBox(s.slug, uid), verify);
+    el('p', s.status === 'zweryfikowana' ? 'Historia jest zweryfikowana. Możesz pomagać od siebie i pokazać to na żywo w STREET LIVE (powyżej).' : 'Weryfikację prowadzi pierwszy Anioł. Ty możesz prowadzić transmisję STREET LIVE podczas spotkania.'));
+  box.append(link, liveBox(s.slug, uid, s.status), verify);
   return box;
 }
 
@@ -467,9 +482,11 @@ async function load() {
         Object.assign(url, { type: 'url', maxLength: 300, placeholder: 'Link do Twojego TikTok LIVE', value: r.status === 'na_zywo' ? r.watch_url : savedTikTok() });
         const open = r.status === 'na_zywo' && TIKTOK.test(r.watch_url) ? Object.assign(el('a', 'Otwórz TikTok LIVE', 'btn line small'), { href: r.watch_url, target: '_blank', rel: 'noopener' }) : el('span');
         li.append(el('h3', `${liveName(r)}: ${titleOf(r.story)}`),
+          el('p', `Cel: ${HELP[r.help_type] || HELP.weryfikacja}${r.help_note ? '. ' + r.help_note : ''}`, 'state'),
           el('p', r.status === 'prosba' ? 'Prosi o transmisję. Anioł potwierdził zgodę osoby na miejscu.' : 'Transmisja trwa.', 'state'),
           el('p', r.status === 'prosba' ? 'Włącz TikTok LIVE, wklej tu link do niego i kliknij Rozpocznij. Anioł dostanie link i poprosi o dołączenie jako gość, a Ty go zaakceptujesz w TikToku.' : 'Zaakceptuj Anioła w TikToku, gdy poprosi o dołączenie.'), r.status === 'prosba' ? url : open, note);
         if (r.status === 'prosba') row.append(liveButton('Rozpocznij transmisję', 'yes', () => { if (!TIKTOK.test(url.value.trim())) return { error: { message: 'Podaj link do TikTok LIVE' } }; try { localStorage.setItem('tiktokLive', url.value.trim()); } catch {} return sb.rpc('live_start', { p_id: r.id, p_url: url.value.trim() }); }), liveButton('Odrzuć', '', () => sb.rpc('live_reject', { p_id: r.id, p_note: note.value })));
+        else if ((r.help_type || 'weryfikacja') !== 'weryfikacja') row.append(liveButton('Zakończ transmisję', 'yes', () => sb.rpc('live_end', { p_id: r.id, p_verify: false, p_note: note.value })));
         else row.append(liveButton('Zakończ i zweryfikuj historię', 'yes', () => sb.rpc('live_end', { p_id: r.id, p_verify: true, p_note: note.value })), liveButton('Zakończ bez weryfikacji', '', () => sb.rpc('live_end', { p_id: r.id, p_verify: false, p_note: note.value })));
         li.append(row); list.append(li);
       });

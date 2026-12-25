@@ -351,15 +351,19 @@ create table if not exists public.live_sessions (
   note text not null default '' check (char_length(note) <= 500)
 );
 create unique index if not exists one_active_live on public.live_sessions (user_id, story) where status in ('prosba','na_zywo');
+-- cel transmisji: weryfikacja historii oczekującej albo pomoc własna Anioła przy historii zweryfikowanej
+alter table public.live_sessions add column if not exists help_type text not null default 'weryfikacja' check (help_type in ('weryfikacja','odziez','zywnosc','zabawki','inne'));
+alter table public.live_sessions add column if not exists help_note text not null default '' check (char_length(help_note) <= 300);
 alter table public.live_sessions enable row level security;
 revoke all on public.live_sessions from anon, authenticated;
 grant select on public.live_sessions to authenticated;
-grant insert (story, consent) on public.live_sessions to authenticated;
+grant insert (story, consent, help_type, help_note) on public.live_sessions to authenticated;
 drop policy if exists "live: Anioł tej historii prosi o transmisję" on public.live_sessions;
 drop policy if exists "live: widzi autor i administrator" on public.live_sessions;
 create policy "live: Anioł tej historii prosi o transmisję" on public.live_sessions for insert to authenticated
   with check (user_id = auth.uid() and status = 'prosba' and consent
-    and exists (select 1 from public.story_guardians g where g.story = live_sessions.story and g.user_id = auth.uid()));
+    and exists (select 1 from public.story_guardians g where g.story = live_sessions.story and g.user_id = auth.uid())
+    and exists (select 1 from public.stories s where s.slug = live_sessions.story and ((s.status = 'zweryfikowana') = (live_sessions.help_type <> 'weryfikacja'))));
 create policy "live: widzi autor i administrator" on public.live_sessions for select to authenticated
   using (user_id = auth.uid() or public.is_admin());
 
@@ -385,13 +389,13 @@ end $$;
 -- koniec transmisji; opcjonalnie od razu zweryfikowanie historii (tego samego dnia)
 create or replace function public.live_end(p_id bigint, p_verify boolean default false, p_note text default '') returns void
 language plpgsql security definer set search_path = '' as $$
-declare which text;
+declare which text; ht text;
 begin
   if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
   update public.live_sessions set status = 'zakonczona', ended_at = now(), note = left(coalesce(p_note,''), 500)
-    where id = p_id and status = 'na_zywo' returning story into which;
+    where id = p_id and status = 'na_zywo' returning story, help_type into which, ht;
   if which is null then raise exception 'Ta transmisja nie jest już na żywo'; end if;
-  if p_verify then
+  if p_verify and ht = 'weryfikacja' then
     if exists (select 1 from public.stories where slug = which and goal is null) then
       raise exception 'Najpierw ustaw cel zbiórki w sekcji Historie';
     end if;
