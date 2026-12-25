@@ -414,7 +414,7 @@ grant execute on function public.live_start(bigint,text), public.live_reject(big
 drop function if exists public.public_stories();
 create or replace function public.public_stories()
 returns table (slug text, status text, title text, category text, lead text, description text, image text,
-  goal int, raised int, ends_on date, guardian text, has_guardian boolean, demo boolean, accepting boolean, live_url text)
+  goal int, raised int, ends_on date, guardian text, has_guardian boolean, demo boolean, accepting boolean, live_url text, angels text[])
 language sql stable security definer set search_path = '' as $$
   select s.slug, s.status,
     case when s.status = 'zweryfikowana' then s.title else s.public_title end, s.category,
@@ -424,9 +424,12 @@ language sql stable security definer set search_path = '' as $$
     case when s.status = 'zweryfikowana' then s.goal end,
     case when s.status = 'zweryfikowana' then s.raised end,
     case when s.status = 'zweryfikowana' then s.ends_on end,
-    p.imie, s.guardian_id is not null, s.demo, s.requests_open,
+    case when s.status = 'zweryfikowana' then p.imie end, s.guardian_id is not null, s.demo, s.requests_open,
     case when s.status = 'zweryfikowana' then (select l.watch_url from public.live_sessions l
-      where l.story = s.slug and l.status = 'na_zywo' and l.watch_url <> '' order by l.started_at desc nulls last limit 1) end
+      where l.story = s.slug and l.status = 'na_zywo' and l.watch_url <> '' order by l.started_at desc nulls last limit 1) end,
+    case when s.status = 'zweryfikowana' then array(select coalesce(nullif(pp.imie, ''), 'Anioł') from public.story_guardians g
+      join public.profiles pp on pp.id = g.user_id where g.story = s.slug
+      order by (g.user_id = s.guardian_id) desc, g.created_at, g.user_id) end
   from public.stories s left join public.profiles p on p.id = s.guardian_id
   where s.published and s.status <> 'niezweryfikowana' order by s.created_at, s.id $$;
 grant execute on function public.public_stories() to anon, authenticated;

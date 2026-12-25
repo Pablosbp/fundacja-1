@@ -30,7 +30,9 @@ function show() {
   /* przycisk widoczny, dopóki administrator nie wyłączy próśb; kolejne osoby mogą się zgłaszać */
   $('#be-angel').hidden = s.accepting === false; $('#be-angel').dataset.story = s.slug;
   $('#be-angel').textContent = s.has_guardian ? 'Zgłoś się jako kolejny Anioł' : 'Zostań opiekunem tej historii';
-  $('#angelbar').hidden = !s.has_guardian; $('#angel').textContent = s.guardian || 'Opiekun';
+  /* pasek i lista Aniołów tylko przy historii zweryfikowanej; pierwszy Anioł to ten, który pomógł ją zweryfikować */
+  $('#angelbar').hidden = !(verified && s.has_guardian); $('#angel').textContent = s.guardian || 'Opiekun';
+  renderAngels(s);
   const fund = verified && s.goal > 0;
   $('#jump').hidden = !fund;
   $('#zbiorka').hidden = !fund;
@@ -50,6 +52,23 @@ function show() {
     return a;
   }));
   scrollTo(0, 0);
+}
+function renderAngels(s) {
+  const box = $('#angels'), names = Array.isArray(s.angels) && s.angels.length ? s.angels : (s.guardian ? [s.guardian] : []);
+  box.hidden = s.status !== 'zweryfikowana' || !names.length;
+  if (box.hidden) return;
+  const mk = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
+  const first = document.createElement('p'); first.className = 'first';
+  first.append(mk('small', 'Anioł tej historii'), mk('b', names[0]), mk('em', 'Pomógł zweryfikować historię'));
+  box.replaceChildren(first);
+  if (names.length < 2) return;
+  const bar = document.createElement('div'); bar.className = 'count';
+  const btn = mk('button', 'Zobacz wszystkich', 'btn line small'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'angel-all');
+  bar.append(mk('span', 'Liczba Aniołów: ' + names.length), btn);
+  const ol = document.createElement('ol'); ol.id = 'angel-all'; ol.hidden = true;
+  ol.replaceChildren(...names.map((n, i) => { const li = document.createElement('li'); li.append(mk('b', n)); if (i === 0) li.append(mk('small', ' – pierwszy Anioł, pomógł zweryfikować historię')); return li; }));
+  btn.addEventListener('click', () => { ol.hidden = !ol.hidden; btn.textContent = ol.hidden ? 'Zobacz wszystkich' : 'Zwiń listę'; btn.setAttribute('aria-expanded', String(!ol.hidden)); });
+  box.append(bar, ol);
 }
 /* sekcja o transmisji; link do TikToka widać tylko wtedy, gdy administrator zatwierdził transmisję i jest ona aktywna */
 function renderLive(s) {
