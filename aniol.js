@@ -18,6 +18,7 @@
   box.setAttribute('aria-labelledby', 'angel-title');
   box.innerHTML = `<h2 id="angel-title">Zostań <em>Aniołem</em></h2>
     <ol><li><b>Krok 1</b>Załóż konto na naszej stronie.</li><li><b>Krok 2</b>Po założeniu konta wybierz historię, w której chcesz zostać Aniołem. Administrator zatwierdzi Twoje zgłoszenie.</li></ol>
+    <p class="sl-note-box"><b><i class="live-pill">LIVE</i> STREET LIVE</b>Jako Anioł możesz za zgodą osoby potrzebującej zweryfikować historię na żywo na TikToku, razem z administracją Street Angel. To najszybsza droga do weryfikacji.</p>
     <a class="btn solid" id="angel-go">Załóż konto</a><button class="btn line" id="angel-close">Zamknij</button>`;
   document.body.append(box);
   const go = box.querySelector('#angel-go');

@@ -224,3 +224,6 @@ button.angel-chip{cursor:pointer}
 
 .filters .all-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid var(--o);background:var(--o);color:#111;font-weight:800;font-size:13.5px}
 .filters .all-link .i{width:1.1em;height:1.1em}
+
+.sl-note-box{margin:12px 0;padding:10px 12px;border:1px solid #ff9d0a88;border-radius:12px;background:#ff9d0a14;color:var(--muted);font-size:13.5px}
+.sl-note-box b{display:flex;align-items:center;gap:8px;color:#fff;margin-bottom:2px}.live-pill{font-style:normal;background:#e5322d;color:#fff;border-radius:99px;font-size:10.5px;font-weight:800;padding:2px 8px;letter-spacing:.06em}
