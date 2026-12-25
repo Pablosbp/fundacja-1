@@ -1,0 +1,8 @@
+/* skrzydła */
+#wings-box{max-width:460px;padding:20px;text-align:center}#wings-box h2{font-size:24px;margin:4px 0 8px}#wings-box p{color:var(--muted);margin-bottom:10px}
+.w-head{display:grid;place-items:center;gap:2px}.w-icon{width:96px;height:60px;color:var(--o);filter:drop-shadow(0 0 12px var(--o))}
+.w-head.fly .w-icon{animation:fly 1.1s ease-out}@keyframes fly{0%{transform:scale(1)}30%{transform:scale(1.35) translateY(-6px)}60%{transform:scale(.95)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.w-head.fly .w-icon{animation:none}}
+.w-left{color:var(--o)!important;font-weight:700}.w-rows{display:grid;gap:8px;margin:10px 0}
+.w-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0b1320;border:1px solid var(--line);border-radius:14px;padding:8px 8px 8px 14px}
+.w-msg{color:var(--o)!important;font-weight:700;min-height:1.4em}#wings-box .btn.line{margin-top:6px}

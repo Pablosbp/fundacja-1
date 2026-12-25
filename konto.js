@@ -90,6 +90,13 @@ onSubmit('#f-dane', async d => {
   return 'Zapisano.';
 });
 
+onSubmit('#f-profil-aniola', async (d) => {
+  const { error } = await sb.rpc('update_my_angel_profile', { p_visible: d.visible === 'on', p_bio: d.bio || '' });
+  if (error) throw error;
+  await load();
+  return 'Zapisano.';
+});
+
 onSubmit('#f-haslo', async (d, form) => {
   if (d.haslo !== d.haslo2) return 'Hasła nie są takie same.';
   const { error } = await sb.auth.updateUser({ password: d.haslo });
@@ -383,6 +390,10 @@ async function load() {
   const admin = me.role === 'admin' && me.approved;
   $('#admin-tab').hidden = !admin;
   for (const name of ['imie', 'nazwisko', 'telefon', 'miasto']) $(`#f-dane [name=${name}]`).value = me[name];
+  $('#f-profil-aniola [name=visible]').checked = me.visible !== false;
+  $('#f-profil-aniola [name=bio]').value = me.bio || '';
+  /* licznik nieprzeczytanych wiadomości (osobno, żeby panel działał też przed aktualizacją bazy) */
+  sb.rpc('unread_messages').then(({ data, error: e }) => { const b = $('#msg-unread'); b.hidden = e || !data; b.textContent = data || ''; });
   /* dane do zgłoszenia podpowiadamy z konta */
   myData = me;
   fillReport();
@@ -493,6 +504,18 @@ async function load() {
         'Ta historia jest niezweryfikowana i widzisz ją tylko Ty. Po zatwierdzeniu pojawi się na stronie jako Oczekująca, z możliwością zostania Aniołem.'],
       actions: [...(story ? [['Zatwierdź', 'yes', () => sb.rpc('approve_story', { p_slug: story.slug })]] : []),
         ['Odrzuć', '', () => sb.from('reports').update({ status: 'odrzucone' }).eq('id', r.id)]] };
+  }));
+  const msgReports = admin ? await sb.rpc('admin_message_reports') : { data: [] };
+  if (admin && !msgReports.error) section('#admin-work', 'Zgłoszone rozmowy', (msgReports.data || []).filter(r => r.status === 'nowe').map(r => {
+    const extra = el('div', ''), show = el('button', 'Pokaż rozmowę', 'btn line small'), out = el('div', '', 'convo');
+    show.type = 'button';
+    show.addEventListener('click', async () => {
+      const { data, error: e } = await sb.rpc('admin_read_reported', { p_report: r.id });
+      out.replaceChildren(...(e ? [el('p', explain(e))] : data.map(m => el('p', `${m.from_name} (${new Date(m.created_at).toLocaleString('pl-PL')}): ${m.body}`))));
+    });
+    extra.append(show, out);
+    return { head: `${r.reporter_name} zgłasza rozmowę z: ${r.other_name}`, lines: [r.note ? `Powód: ${r.note}` : 'Bez opisu powodu.'], extra,
+      actions: [['Zamknij zgłoszenie', 'yes', () => sb.rpc('admin_close_message_report', { p_id: r.id })]] };
   }));
   section('#admin-work', 'Historie', visible.data.map(s => {
     const guardian = publicList.data.find(p => p.slug === s.slug)?.guardian;

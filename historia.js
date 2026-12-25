@@ -32,6 +32,7 @@ function show() {
   $('#be-angel').textContent = s.has_guardian ? 'Zgłoś się jako kolejny Anioł' : 'Zostań opiekunem tej historii';
   /* pasek i lista Aniołów tylko przy historii zweryfikowanej; pierwszy Anioł to ten, który pomógł ją zweryfikować */
   $('#angelbar').hidden = !(verified && s.has_guardian); $('#angel').textContent = s.guardian || 'Opiekun';
+  { const d = dotNode((s.angels_online || [])[0]); if (d) $('#angel').append(d); }
   renderAngels(s);
   const ac = angelChip(s, 'button'), slot = $('#cover-angel');
   if (ac) { ac.type = 'button'; ac.addEventListener('click', () => { const b = $('#angels'); b.scrollIntoView({ behavior: 'smooth', block: 'center' }); const t = b.querySelector('.count button'); if (t && t.getAttribute('aria-expanded') === 'false') t.click(); }); }
@@ -57,19 +58,21 @@ function show() {
   scrollTo(0, 0);
 }
 function renderAngels(s) {
-  const box = $('#angels'), names = Array.isArray(s.angels) && s.angels.length ? s.angels : (s.guardian ? [s.guardian] : []);
+  const box = $('#angels'), names = Array.isArray(s.angels) && s.angels.length ? s.angels : (s.guardian ? [s.guardian] : []), ids = s.angel_ids || [], online = s.angels_online || [];
   box.hidden = s.status !== 'zweryfikowana' || !names.length;
   if (box.hidden) return;
   const mk = (tag, text, cls) => Object.assign(document.createElement(tag), { textContent: text, className: cls || '' });
   const first = document.createElement('p'); first.className = 'first';
-  first.append(mk('small', 'Anioł tej historii'), mk('b', names[0]), mk('em', 'Pomógł zweryfikować historię'));
+  const f = ids[0] ? mk('a', names[0]) : mk('span', names[0]); if (ids[0]) { f.href = 'profil-aniola.html#' + ids[0]; f.className = 'who'; }
+  const fb = document.createElement('b'); fb.append(f); { const d = dotNode(online[0]); if (d) fb.append(d); }
+  first.append(mk('small', 'Anioł tej historii'), fb, mk('em', 'Pomógł zweryfikować historię'));
   box.replaceChildren(first);
   if (names.length < 2) return;
   const bar = document.createElement('div'); bar.className = 'count';
   const btn = mk('button', 'Zobacz wszystkich', 'btn line small'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'angel-all');
   bar.append(mk('span', 'Liczba Aniołów: ' + names.length), btn);
   const ol = document.createElement('ol'); ol.id = 'angel-all'; ol.hidden = true;
-  ol.replaceChildren(...names.map((n, i) => { const li = document.createElement('li'); li.append(mk('b', n)); if (i === 0) li.append(mk('small', ' – pierwszy Anioł, pomógł zweryfikować historię')); return li; }));
+  ol.replaceChildren(...names.map((n, i) => { const li = document.createElement('li'); const nm = ids[i] ? mk('a', n) : mk('b', n); if (ids[i]) { nm.href = 'profil-aniola.html#' + ids[i]; nm.className = 'who'; } li.append(nm); { const d = dotNode(online[i]); if (d) li.append(d); } if (i === 0) li.append(mk('small', ' – pierwszy Anioł, pomógł zweryfikować historię')); return li; }));
   btn.addEventListener('click', () => { ol.hidden = !ol.hidden; btn.textContent = ol.hidden ? 'Zobacz wszystkich' : 'Zwiń listę'; btn.setAttribute('aria-expanded', String(!ol.hidden)); });
   box.append(bar, ol);
 }
@@ -100,7 +103,14 @@ $('#share').addEventListener('click', async () => {
 });
 $('#jump').addEventListener('click', e => { e.preventDefault(); $('#zbiorka').scrollIntoView(); });
 $('#support').addEventListener('click', () => open('Wsparcie Anioła', 'Tutaj zobaczysz, jak pomaga i pracuje Opiekun.', STORY_STATUS[story.status].note));
-$('#write').addEventListener('click', () => open('Napisz do Anioła', 'Wiadomości do opiekuna są w przygotowaniu.'));
+$('#write').addEventListener('click', () => {
+  const id = (story.angel_ids || [])[0];
+  if (id) location.href = 'wiadomosci.html#' + id; else open('Napisz do Anioła', 'Ten Anioł nie przyjmuje teraz wiadomości.');
+});
+$('#wings-btn').addEventListener('click', () => {
+  const ids = story.angel_ids || [], on = story.angels_online || [];
+  openWings((story.angels || []).map((name, i) => ({ id: ids[i], name, online: on[i] })), story.slug);
+});
 $('#info-close').addEventListener('click', () => $('#info').close());
 loadStories().then(({ stories, live }) => {
   list = stories;

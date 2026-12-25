@@ -17,7 +17,7 @@
 <p class="notice">Wersja testowa: dane są zapisywane w bazie. Do czasu publikacji regulaminu i polityki prywatności wpisuj tylko dane testowe.</p>
 <main class="wrap">
 <nav class="tabs guest" aria-label="Dla gości"><a href="#rejestracja">Rejestracja</a><a href="#zgloszenie">Zgłoszenie</a><a href="#" data-aniol>Zostań Aniołem</a></nav>
-<nav class="tabs member" aria-label="Twoje konto" hidden><a href="#konto">Konto</a><a href="#ustawienia">Ustawienia konta</a><a href="#opiekun" id="guard-tab" hidden>Opiekun historii</a><a href="#admin" id="admin-tab" hidden>Administracja</a></nav>
+<nav class="tabs member" aria-label="Twoje konto" hidden><a href="#konto">Konto</a><a href="#ustawienia">Ustawienia konta</a><a href="#opiekun" id="guard-tab" hidden>Opiekun historii</a><a href="wiadomosci.html" id="msg-tab">Wiadomości<span class="badge" id="msg-unread" hidden></span></a><a href="#admin" id="admin-tab" hidden>Administracja</a></nav>
 <p class="intro" id="status" role="status"></p>
 
 <section class="view" id="rejestracja"><h1>Załóż <em>konto</em></h1><p class="intro">Masz już konto? <a class="btn line small" href="#logowanie">Zaloguj się</a></p>
@@ -51,6 +51,10 @@
 <section class="view" id="ustawienia"><h1>Ustawienia <em>konta</em></h1>
 <form id="f-dane"><label>Imię<input name="imie" type="text" required maxlength="80"></label><label>Nazwisko<input name="nazwisko" type="text" required maxlength="80"></label><label>Telefon<input name="telefon" type="tel" required maxlength="30"></label><label>Miejscowość<input name="miasto" type="text" required maxlength="80"></label>
 <button class="btn solid">Zapisz dane</button><p class="done" role="status"></p></form>
+<h2>Profil Anioła</h2>
+<form id="f-profil-aniola"><label class="check"><input type="checkbox" name="visible" checked><span>Pokaż mój profil na liście Aniołów, pokaż, że jestem online, i pozwól innym do mnie pisać (widoczne jest tylko imię).</span></label>
+<label class="full">Krótki opis o sobie (maks. 200 znaków)<textarea name="bio" rows="3" maxlength="200"></textarea></label>
+<button class="btn solid">Zapisz profil Anioła</button><p class="done" role="status"></p></form>
 <h2>Zmiana hasła</h2>
 <form id="f-haslo"><label>Nowe hasło (min. 8 znaków)<input name="haslo" type="password" required minlength="8" autocomplete="new-password"></label><label>Powtórz hasło<input name="haslo2" type="password" required autocomplete="new-password"></label>
 <button class="btn solid">Zmień hasło</button><p class="done" role="status"></p></form></section>
@@ -60,7 +64,7 @@
 <section class="view" id="aniol"><h1>Zostań <em>opiekunem</em></h1><p class="intro">Wybierz historię i napisz, dlaczego chcesz pomóc.</p>
 <form id="f-aniol"><label class="full">Historia<select name="story" required><option value="">Wybierz historię</option></select></label>
 <label class="full">Dlaczego chcesz zostać Aniołem?<textarea name="motywacja" rows="4" maxlength="600" required></textarea></label>
-<label class="check"><input type="checkbox" required><span>Mam ukończone 18 lat i chcę, by administrator się ze mną skontaktował.</span></label>
+<label class="check"><input type="checkbox" required><span>Mam ukończone 18 lat i chcę, by administrator się ze mną skontaktował. Zgadzam się, by moje imię było widoczne na publicznej liście Aniołów (można to wyłączyć w ustawieniach konta).</span></label>
 <button class="btn solid">Wyślij wniosek →</button><p class="done" role="status"></p></form></section>
 
 <section class="view" id="admin"><h1>Admini<em>stracja</em></h1><div id="admin-work"></div>

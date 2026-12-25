@@ -39,7 +39,9 @@ function angelChip(s, tag = 'span') {
   chip.className = 'angel-chip';
   chip.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>';
   const t = document.createElement('span'), small = document.createElement('small'), b = document.createElement('b');
-  small.textContent = 'Mój Anioł'; b.textContent = names[0]; t.append(small, b); chip.append(t);
+  small.textContent = 'Mój Anioł'; b.textContent = names[0];
+  if ((s.angels_online || [])[0]) { const d = document.createElement('i'); d.className = 'dot on'; d.title = 'Online'; b.append(d); }
+  t.append(small, b); chip.append(t);
   if (names.length > 1) {
     const n = document.createElement('i'); n.className = 'count'; n.textContent = names.length;
     chip.append(n); chip.setAttribute('aria-label', `Mój Anioł: ${names[0]}. Liczba Aniołów: ${names.length}`);

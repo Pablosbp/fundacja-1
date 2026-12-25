@@ -4,6 +4,15 @@
   const account = document.querySelector('[data-account]');
   if (account && logged()) { account.textContent = 'Moje konto'; account.href = 'konto.html#konto'; }
 
+  /* zalogowany użytkownik zapisuje, że jest aktywny; stąd zielona kropka „online” przy Aniołach */
+  const token = () => { try { const t = JSON.parse(localStorage.getItem('sb-xvbtglmwzsmlqgpmvacw-auth-token') || 'null'); return t && t.expires_at * 1000 > Date.now() + 5000 ? t.access_token : null; } catch { return null; } };
+  const beat = () => {
+    const t = token(); if (!t || document.hidden) return;
+    fetch('https://xvbtglmwzsmlqgpmvacw.supabase.co/rest/v1/rpc/touch_seen', { method: 'POST', keepalive: true,
+      headers: { apikey: 'sb_publishable_0IcmisY-2NQp2FJobj1mJQ_xKuKep-J', Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+  };
+  beat(); setInterval(beat, 60000); document.addEventListener('visibilitychange', beat);
+
   const box = document.createElement('dialog');
   box.id = 'angel-box';
   box.setAttribute('aria-labelledby', 'angel-title');
