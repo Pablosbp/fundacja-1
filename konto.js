@@ -335,6 +335,30 @@ function media(paths, urls) {
   return wrap;
 }
 
+/* lista historii pod opieką: ponumerowane pudełka, pełny panel rozwija się po kliknięciu (jeden naraz) */
+let openSlug = '';
+function storyList(stories, uid, reports) {
+  const list = el('ol', '', 'story-list'), items = [];
+  stories.forEach((s, i) => {
+    const li = el('li', '', 'story-item'), head = el('button', '', 'story-head'), panel = el('div', '', 'story-panel');
+    const chip = el('span', STORY_STATUS[s.status].label, 'chip ' + s.status);
+    head.type = 'button';
+    head.append(el('span', String(i + 1), 'num'), el('span', s.title, 'name'), chip, el('span', '', 'chev'));
+    panel.append(storyCard(s, uid, reports));
+    const set = on => { head.setAttribute('aria-expanded', on); panel.hidden = !on; li.classList.toggle('open', on); };
+    items.push([s.slug, set]);
+    head.addEventListener('click', () => {
+      openSlug = openSlug === s.slug ? '' : s.slug;
+      items.forEach(([slug, fn]) => fn(slug === openSlug));
+      if (openSlug) li.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
+    set(s.slug === openSlug);
+    li.append(head, panel);
+    list.append(li);
+  });
+  return list;
+}
+
 function startLivePolling() {
   clearInterval(liveTimer);
   if (liveRows !== null && liveSlots.length) liveTimer = setInterval(() => { if (!document.hidden) refreshLive(); }, 8000);
@@ -399,7 +423,7 @@ async function load() {
   $('#guard-tab').hidden = !mine.length;
   for (const [k, v] of [['Imię i nazwisko', `${me.imie} ${me.nazwisko}`], ['E-mail', me.email], ['Telefon', me.telefon], ['Miejscowość', me.miasto],
     ['Rola', admin ? 'Administrator' : mine.length ? 'Opiekun historii (Anioł)' : 'Użytkownik']]) $('#me').append(el('dt', k), el('dd', v));
-  $('#my-stories').append(...(mine.length ? mine.map(s => storyCard(s, uid, visitList)) : [el('p', 'Nie masz jeszcze historii pod opieką.')]));
+  $('#my-stories').append(...(mine.length ? [el('p', 'Kliknij historię, żeby otworzyć jej panel.', 'hint-list'), storyList(mine, uid, visitList)] : [el('p', 'Nie masz jeszcze historii pod opieką.')]));
 
   const select = $('#f-aniol [name=story]'), chosen = select.value;
   select.replaceChildren(new Option('Wybierz historię', ''), ...publicList.data.filter(s => s.accepting !== false).map(s => new Option(s.has_guardian ? `${s.title} (ma już Anioła, decyduje administrator)` : s.title, s.slug)));
