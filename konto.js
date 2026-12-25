@@ -233,7 +233,11 @@ function liveBox(slug, uid) {
     const sig = liveRows === null ? 'brak' : mine ? `${mine.id}:${mine.status}` : 'wolne';
     if (sig === last && !force) return;
     last = sig;
-    box.replaceChildren(el('h3', 'STREET LIVE'), el('p', 'Najszybsza droga do weryfikacji', 'state'));
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    icon.setAttribute('class', 'live-icon'); icon.setAttribute('aria-hidden', 'true'); use.setAttribute('href', '#live'); icon.append(use);
+    const head = el('h3', '', 'live-head');
+    head.append(icon, 'STREET LIVE', mine?.status === 'na_zywo' ? el('span', 'NA ŻYWO', 'badge on') : el('span', 'LIVE', 'badge'));
+    box.replaceChildren(head, el('p', mine?.status === 'na_zywo' ? 'Administracja czeka na Ciebie' : 'Najszybsza droga do weryfikacji', 'state'));
     if (liveRows === null) { box.append(el('p', 'Street Live będzie dostępny po aktualizacji bazy.', 'state')); return; }
     if (!mine) {
       const form = el('form'), tick = document.createElement('input'), label = el('label', '', 'check'), go = el('button', 'Poproś o transmisję na żywo', 'btn solid');

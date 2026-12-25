@@ -41,3 +41,10 @@ small{font-weight:400;color:var(--muted)}
 .live h3{font-size:22px}.live .state{color:var(--o);font-weight:700;margin-bottom:6px}.live>p{margin-bottom:8px}
 .live form{background:none;border:0;padding:0;grid-template-columns:minmax(0,1fr)}.live form>*{grid-column:1/-1}
 .live .btn{display:flex;justify-content:center;margin-top:8px}.verify h4{margin:12px 0 4px;font-size:17px}
+
+.live-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.live-icon{width:34px;height:34px;color:var(--o);filter:drop-shadow(0 0 6px #ff9d0a99);flex:none}
+.badge{font-size:12px;font-weight:800;letter-spacing:.08em;padding:3px 10px 3px 24px;border-radius:99px;background:#e5252a;color:#fff;position:relative}
+.badge::before{content:'';position:absolute;left:9px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;background:#fff;animation:pulse 1.4s infinite}
+.badge.on{background:#1f9d55}
+@keyframes pulse{50%{opacity:.25;transform:scale(.7)}}
+@media(prefers-reduced-motion:reduce){.badge::before{animation:none}}
