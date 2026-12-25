@@ -28,3 +28,8 @@
 .sl-modes{display:grid;gap:8px;margin-bottom:14px}.sl-modes p{padding:10px 12px;border:1px solid #ff9d0a66;border-radius:12px;background:#ff9d0a12;color:var(--muted);font-size:13.5px}
 .sl-modes b{display:block;color:var(--o);font-size:14px;margin-bottom:2px}
 @media(min-width:760px){.sl-modes{grid-template-columns:1fr 1fr}}
+
+.sl-intro summary{background:linear-gradient(180deg,#ffb84a,#ff9d0a);color:#1a1100;box-shadow:0 0 16px #ff9d0a66}
+.sl-intro summary .sl-eye{width:22px;height:22px;flex:none}
+.sl-intro .sl-t-open{display:none}.sl-intro[open] .sl-t-open{display:inline}.sl-intro[open] .sl-t-closed{display:none}
+.sl-intro[open] summary{background:#ff9d0a1c;color:var(--o);box-shadow:none}
