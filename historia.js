@@ -26,8 +26,8 @@ function show() {
   $('#title').textContent = s.title; $('#lead').textContent = s.lead || '';
   const paragraphs = verified ? (s.description || '').split('\n') : ['Pełny opis i zbiórka pojawią się, gdy opiekun potwierdzi zgłoszenie, a administrator zatwierdzi jego raport.'];
   $('#text').replaceChildren(...paragraphs.map(t => Object.assign(document.createElement('p'), { textContent: t })));
-  /* przycisk jest zawsze widoczny: kolejne osoby mogą się zgłaszać, o przydziale decyduje administrator */
-  $('#be-angel').hidden = false; $('#be-angel').dataset.story = s.slug;
+  /* przycisk widoczny, dopóki administrator nie wyłączy próśb; kolejne osoby mogą się zgłaszać */
+  $('#be-angel').hidden = s.accepting === false; $('#be-angel').dataset.story = s.slug;
   $('#be-angel').textContent = s.has_guardian ? 'Zgłoś się jako kolejny Anioł' : 'Zostań opiekunem tej historii';
   $('#angelbar').hidden = !s.has_guardian; $('#angel').textContent = s.guardian || 'Opiekun';
   const fund = verified && s.goal > 0;

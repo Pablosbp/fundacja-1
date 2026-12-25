@@ -41,6 +41,8 @@ create table if not exists public.stories (
   demo boolean not null default false
 );
 
+alter table public.stories add column if not exists requests_open boolean not null default true;
+
 insert into public.stories (slug, public_title, public_summary, title, category, lead, description, goal, raised, ends_on, image, status, demo) values
  ('nadia','Rodzina w potrzebie','Zgłoszenie dotyczące rodziny. Czeka na weryfikację.','Mała Nadia i jej mama','Rodzina','Razem możemy więcej...',
   E'Nadia ma 6 lat i nie rozstaje się ze swoim misiem. Mieszka z mamą w wynajętym pokoju.\nMama Nadii straciła pracę i trudno jej opłacić czynsz i rachunki.\nChcemy pomóc im przetrwać zimę w ciepłym domu.', 8500, 5525, current_date + 30, 'images/story-nadia.webp', 'zweryfikowana', true),
@@ -119,15 +121,19 @@ create policy "administrator dodaje historie" on public.stories for insert to au
 
 drop policy if exists "swój wniosek" on public.angel_requests;
 drop policy if exists "własne wnioski lub administrator" on public.angel_requests;
+create or replace function public.story_accepts(p_slug text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select requests_open and published from public.stories where slug = p_slug), false) $$;
 create policy "swój wniosek" on public.angel_requests for insert to authenticated
-  with check (user_id = auth.uid() and status = 'oczekuje');
+  with check (user_id = auth.uid() and status = 'oczekuje' and public.story_accepts(story));
 create policy "własne wnioski lub administrator" on public.angel_requests for select to authenticated
   using (user_id = auth.uid() or public.is_admin());
 
 -- to widzi publiczność: przed weryfikacją bez nazwiska, zdjęcia, opisu i kwot
+drop function if exists public.public_stories();
 create or replace function public.public_stories()
 returns table (slug text, status text, title text, category text, lead text, description text, image text,
-  goal int, raised int, ends_on date, guardian text, has_guardian boolean, demo boolean)
+  goal int, raised int, ends_on date, guardian text, has_guardian boolean, demo boolean, accepting boolean)
 language sql stable security definer set search_path = '' as $$
   select s.slug, s.status,
     case when s.status = 'zweryfikowana' then s.title else s.public_title end, s.category,
@@ -137,7 +143,7 @@ language sql stable security definer set search_path = '' as $$
     case when s.status = 'zweryfikowana' then s.goal end,
     case when s.status = 'zweryfikowana' then s.raised end,
     case when s.status = 'zweryfikowana' then s.ends_on end,
-    p.imie, s.guardian_id is not null, s.demo
+    p.imie, s.guardian_id is not null, s.demo, s.requests_open
   from public.stories s left join public.profiles p on p.id = s.guardian_id
   where s.published order by s.created_at, s.id $$;
 
@@ -155,9 +161,7 @@ begin
     where id = p_id and status = 'oczekuje' returning user_id, story into who, which;
   if who is null then raise exception 'Wniosek został już rozpatrzony'; end if;
   if p_accept then
-    update public.stories set guardian_id = who,
-      status = case when status = 'niezweryfikowana' then 'oczekujaca' else status end
-      where slug = which and guardian_id is null;
+    update public.stories set guardian_id = who where slug = which and guardian_id is null;
     if not found then raise exception 'Ta historia ma już opiekuna'; end if;
   end if;
 end $$;
@@ -296,3 +300,28 @@ begin
 end $$;
 drop trigger if exists on_report_rejected on public.reports;
 create trigger on_report_rejected after update of status on public.reports for each row execute function public.hide_rejected_report_story();
+
+-- === Ręczna kontrola administratora: przyjmowanie próśb o Anioła i status historii ===
+create or replace function public.admin_set_requests(p_slug text, p_open boolean)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  update public.stories set requests_open = p_open where slug = p_slug;
+  if not found then raise exception 'Nie ma takiej historii'; end if;
+end $$;
+
+-- administrator przełącza niezweryfikowana <-> oczekująca; "zweryfikowana" daje tylko zatwierdzony raport
+create or replace function public.admin_set_status(p_slug text, p_status text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare cur text; has_g boolean;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  if p_status not in ('niezweryfikowana','oczekujaca') then raise exception 'Ten status nadaje się przez zatwierdzenie raportu'; end if;
+  select status, guardian_id is not null into cur, has_g from public.stories where slug = p_slug;
+  if cur is null then raise exception 'Nie ma takiej historii'; end if;
+  if cur = 'zweryfikowana' then raise exception 'Historia jest już zweryfikowana'; end if;
+  if p_status = 'oczekujaca' and not has_g then raise exception 'Najpierw przydziel opiekuna'; end if;
+  update public.stories set status = p_status where slug = p_slug;
+end $$;
+revoke all on function public.admin_set_requests(text,boolean), public.admin_set_status(text,text) from public, anon;
+grant execute on function public.admin_set_requests(text,boolean), public.admin_set_status(text,text) to authenticated;

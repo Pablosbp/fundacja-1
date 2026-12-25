@@ -13,6 +13,8 @@ function explain(error) {
   if (/rate limit/i.test(m)) return 'Za dużo prób. Spróbuj za kilka minut.';
   if (/not authorized/i.test(m)) return 'Serwer nie może wysłać e-maila na ten adres.';
   if (/duplicate key/i.test(m)) return 'Takie zgłoszenie już wysłałeś.';
+  if (/Najpierw przydziel/i.test(m)) return 'Najpierw zatwierdź Anioła dla tej historii.';
+  if (/row-level security/i.test(m)) return 'Ta historia nie przyjmuje już próśb o Anioła.';
   if (/ma już opiekuna/i.test(m)) return 'Ta historia ma już opiekuna.';
   if (/schema cache|does not exist|Could not find/i.test(m)) return 'Baza nie jest jeszcze przygotowana.';
   return 'Nie udało się. ' + m;
@@ -293,7 +295,7 @@ async function load() {
   $('#my-stories').append(...(mine.length ? mine.map(s => storyCard(s, uid, visitList)) : [el('p', 'Nie masz jeszcze historii pod opieką.')]));
 
   const select = $('#f-aniol [name=story]'), chosen = select.value;
-  select.replaceChildren(new Option('Wybierz historię', ''), ...publicList.data.map(s => new Option(s.has_guardian ? `${s.title} (ma już Anioła, decyduje administrator)` : s.title, s.slug)));
+  select.replaceChildren(new Option('Wybierz historię', ''), ...publicList.data.filter(s => s.accepting !== false).map(s => new Option(s.has_guardian ? `${s.title} (ma już Anioła, decyduje administrator)` : s.title, s.slug)));
   select.value = chosen;
   let wanted = '';
   try { wanted = sessionStorage.getItem('story') || ''; } catch {}
@@ -336,8 +338,12 @@ async function load() {
     l1.append(goal); l2.append(ends); l3.prepend(shown);
     extra.append(l1, l2, l3);
     return { head: s.title, extra,
-      lines: [`Status: ${STORY_STATUS[s.status].label}${s.published ? '' : ' (ukryta, czeka na Twoją decyzję)'}`, s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
-      actions: [['Zapisz', 'yes', () => sb.rpc('admin_edit_story', { p_slug: s.slug, p_goal: goal.value ? +goal.value : null, p_ends_on: ends.value || null, p_published: shown.checked })],
+      lines: [`Status: ${STORY_STATUS[s.status].label}${s.published ? '' : ' (ukryta, czeka na Twoją decyzję)'}`, s.requests_open ? 'Prośby o Anioła: przyjmowane' : 'Prośby o Anioła: wyłączone (przycisk ukryty na stronie)', s.guardian_id ? `Opiekun: ${guardian || 'przydzielony'}` : 'Bez opiekuna'],
+      actions: [
+        [s.requests_open ? 'Wyłącz prośby o Anioła' : 'Włącz prośby o Anioła', '', () => sb.rpc('admin_set_requests', { p_slug: s.slug, p_open: !s.requests_open })],
+        ...(s.status === 'niezweryfikowana' ? [['Zmień status na Oczekująca', '', () => sb.rpc('admin_set_status', { p_slug: s.slug, p_status: 'oczekujaca' })]] : []),
+        ...(s.status === 'oczekujaca' ? [['Zmień status na Niezweryfikowana', '', () => sb.rpc('admin_set_status', { p_slug: s.slug, p_status: 'niezweryfikowana' })]] : []),
+        ['Zapisz', 'yes', () => sb.rpc('admin_edit_story', { p_slug: s.slug, p_goal: goal.value ? +goal.value : null, p_ends_on: ends.value || null, p_published: shown.checked })],
         ...(s.guardian_id ? [['Odbierz opiekę', '', () => sb.rpc('remove_guardian', { p_slug: s.slug })]] : [])] };
   }));
 }
