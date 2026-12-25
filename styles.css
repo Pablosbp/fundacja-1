@@ -239,3 +239,8 @@ button.angel-chip{cursor:pointer}
 .seg-all{display:inline-flex;align-items:center;gap:6px;color:var(--o);font-weight:700;font-size:14px;text-decoration:none;border-bottom:1px solid #ff9d0a66;padding-bottom:1px}
 .seg-all:hover{border-bottom-color:var(--o)}.seg-all .i{width:1em;height:1em}
 @media(min-width:760px){.seg-wrap{flex-direction:row;justify-content:center;gap:22px}}
+
+/* filtry wyrównane do krawędzi karuzeli: przełącznik z lewej, „Zobacz wszystko” z prawej */
+.seg-wrap{flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:0 16px 12px}
+.seg-all{margin-left:auto}
+@media(min-width:760px){.seg-wrap{justify-content:space-between;gap:10px;margin:0 8px 14px}}

@@ -47,8 +47,15 @@ function renderAnglesBanner() {
   });
   if (n > 6) faces.append(el('i', 'ac-face more-n', '+' + (n - 6)));
 }
+/* dwie przykładowe karty uzupełniają widok, gdy zweryfikowanych historii jest mniej niż 3; znikają same, gdy pojawią się prawdziwe */
+const EXAMPLES = [
+  { example: true, status: 'zweryfikowana', slug: 'przyklad-1', title: 'Samotny senior', lead: 'Przykładowa karta. Tutaj pojawi się zweryfikowana historia.', image: 'images/story-jan.webp' },
+  { example: true, status: 'zweryfikowana', slug: 'przyklad-2', title: 'Nowy start dla rodziny', lead: 'Przykładowa karta. Tutaj pojawi się zweryfikowana historia.', image: 'images/story-rodzina.webp' }
+];
 function render(filter) {
-  cards = all.filter(s => !filter || s.status === filter).slice(0, SHOWN).map(card);
+  let list = all.filter(s => !filter || s.status === filter).slice(0, SHOWN);
+  if (filter === 'zweryfikowana') list = [...list, ...EXAMPLES].slice(0, SHOWN);
+  cards = list.map(card);
   track.replaceChildren(...cards);
   $('.empty').hidden = cards.length > 0;
   dots.replaceChildren(...cards.map((_, i) => {
