@@ -176,3 +176,66 @@ end $$;
 revoke all on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) from public, anon;
 grant execute on function public.update_my_profile(text,text,text,text), public.decide_angel(bigint,boolean), public.remove_guardian(text) to authenticated;
 grant execute on function public.public_stories() to anon, authenticated;
+
+-- === Raporty Opiekuna z wizyty (zdjęcia, filmy, dokumenty) ===
+create table if not exists public.guardian_reports (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  story text not null references public.stories(slug) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  visit_date date not null,
+  opis text not null check (char_length(opis) between 1 and 4000),
+  consent boolean not null check (consent),
+  files text[] not null default '{}' check (cardinality(files) <= 10),
+  status text not null default 'oczekuje' check (status in ('oczekuje','zatwierdzony','odrzucony')),
+  admin_note text not null default '' check (char_length(admin_note) <= 500)
+);
+create unique index if not exists one_open_report on public.guardian_reports (user_id, story) where status = 'oczekuje';
+alter table public.guardian_reports enable row level security;
+revoke all on public.guardian_reports from anon, authenticated;
+grant select on public.guardian_reports to authenticated;
+grant insert (story, visit_date, opis, consent, files) on public.guardian_reports to authenticated;
+
+drop policy if exists "raport pisze opiekun tej historii" on public.guardian_reports;
+drop policy if exists "raport widzi autor i administrator" on public.guardian_reports;
+create policy "raport pisze opiekun tej historii" on public.guardian_reports for insert to authenticated
+  with check (user_id = auth.uid() and status = 'oczekuje' and admin_note = '' and visit_date <= current_date + 1
+    and exists (select 1 from public.stories s where s.slug = story and s.guardian_id = auth.uid())
+    and not exists (select 1 from unnest(files) f where f not like auth.uid()::text || '/%'));
+create policy "raport widzi autor i administrator" on public.guardian_reports for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+
+create or replace function public.decide_report(p_id bigint, p_accept boolean, p_note text default '')
+returns void language plpgsql security definer set search_path = '' as $$
+declare who uuid; which text;
+begin
+  if not public.is_admin() then raise exception 'Brak uprawnień'; end if;
+  update public.guardian_reports set status = case when p_accept then 'zatwierdzony' else 'odrzucony' end,
+    admin_note = left(coalesce(p_note, ''), 500)
+    where id = p_id and status = 'oczekuje' returning user_id, story into who, which;
+  if who is null then raise exception 'Raport został już rozpatrzony'; end if;
+  if p_accept then
+    update public.stories set status = 'zweryfikowana' where slug = which and guardian_id = who;
+    if not found then raise exception 'Autor raportu nie jest już opiekunem tej historii'; end if;
+  end if;
+end $$;
+revoke all on function public.decide_report(bigint, boolean, text) from public, anon;
+grant execute on function public.decide_report(bigint, boolean, text) to authenticated;
+
+-- prywatny schowek na pliki: widzi je tylko autor i administrator, limit 50 MB na plik
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('raporty', 'raporty', false, 52428800,
+  array['image/jpeg','image/png','image/webp','image/heic','image/heif','video/mp4','video/quicktime','video/webm','application/pdf'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "raporty: opiekun dodaje do swojego folderu" on storage.objects;
+drop policy if exists "raporty: czyta autor i administrator" on storage.objects;
+drop policy if exists "raporty: autor usuwa niewysłane" on storage.objects;
+create policy "raporty: opiekun dodaje do swojego folderu" on storage.objects for insert to authenticated
+  with check (bucket_id = 'raporty' and split_part(name, '/', 1) = auth.uid()::text
+    and exists (select 1 from public.stories s where s.guardian_id = auth.uid()));
+create policy "raporty: czyta autor i administrator" on storage.objects for select to authenticated
+  using (bucket_id = 'raporty' and (split_part(name, '/', 1) = auth.uid()::text or public.is_admin()));
+create policy "raporty: autor usuwa niewysłane" on storage.objects for delete to authenticated
+  using (bucket_id = 'raporty' and split_part(name, '/', 1) = auth.uid()::text
+    and not exists (select 1 from public.guardian_reports r where storage.objects.name = any (r.files)));

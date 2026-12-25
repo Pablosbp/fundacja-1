@@ -123,9 +123,10 @@ function el(tag, text, cls) {
 }
 function section(target, title, items) {
   const list = el('ul', '', 'list');
-  items.forEach(({ head, lines, actions = [] }) => {
+  items.forEach(({ head, lines, extra, actions = [] }) => {
     const li = el('li');
     li.append(el('h3', head), ...lines.map(l => el('p', l)));
+    if (extra) li.append(extra);
     const row = el('div', '', 'row');
     actions.forEach(([label, cls, run]) => {
       const b = el('button', label, cls);
@@ -146,20 +147,100 @@ function section(target, title, items) {
 
 const states = { oczekuje: 'Czeka na decyzję administratora', przyjete: 'Przyjęte: jesteś opiekunem', odrzucone: 'Odrzucone' };
 
-function storyCard(s) {
+/* raport Opiekuna: pliki trafiają do prywatnego schowka "raporty" */
+const FILE_TYPES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'image/heif': 'heif', 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'application/pdf': 'pdf' };
+const day = d => new Date(d).toLocaleDateString('pl-PL');
+
+async function sendReport(uid, slug, form) {
+  const data = new FormData(form), files = [...form.elements.pliki.files];
+  if (files.length > 10) return 'Możesz dodać najwyżej 10 plików.';
+  const wrong = files.find(f => !FILE_TYPES[f.type] || f.size > 50 * 1024 * 1024);
+  if (wrong) return `Plik „${wrong.name}” jest za duży (limit 50 MB) albo ma nieobsługiwany format.`;
+  const box = sb.storage.from('raporty'), paths = [];
+  try {
+    for (const [i, file] of files.entries()) {
+      form.querySelector('.done').textContent = `Wysyłam plik ${i + 1} z ${files.length}…`;
+      const path = `${uid}/${slug}/${crypto.randomUUID()}.${FILE_TYPES[file.type]}`;
+      const { error } = await box.upload(path, file, { contentType: file.type });
+      if (error) throw error;
+      paths.push(path);
+    }
+    const { error } = await sb.from('guardian_reports').insert({ story: slug, visit_date: data.get('visit_date'), opis: data.get('opis'), consent: data.has('consent'), files: paths });
+    if (error) throw error;
+  } catch (err) {
+    if (paths.length) await box.remove(paths);
+    throw err;
+  }
+  await load();
+  return '';
+}
+
+function reportForm(uid, slug) {
+  const form = el('form');
+  const field = (text, tag, props) => {
+    const label = el('label', text, 'full'), input = document.createElement(tag);
+    Object.assign(input, props);
+    label.append(input);
+    return label;
+  };
+  const today = new Date().toLocaleDateString('sv');
+  const consent = el('label', '', 'check'), tick = document.createElement('input');
+  Object.assign(tick, { type: 'checkbox', name: 'consent', required: true });
+  consent.append(tick, el('span', 'Osoba lub rodzina wiedziała o wizycie i zgodziła się na spotkanie oraz na zebranie tych materiałów.'));
+  const out = el('p', '', 'done'), send = el('button', 'Wyślij raport', 'btn solid');
+  out.setAttribute('role', 'status');
+  form.append(
+    field('Data wizyty', 'input', { type: 'date', name: 'visit_date', required: true, max: today }),
+    field('Opis wizyty: co widziałeś i jaka pomoc jest potrzebna', 'textarea', { name: 'opis', rows: 5, required: true, maxLength: 4000 }),
+    field('Zdjęcia, filmy lub dokumenty PDF (do 10 plików, każdy do 50 MB)', 'input', { type: 'file', name: 'pliki', multiple: true, accept: Object.keys(FILE_TYPES).join(',') }),
+    consent, send, out);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    send.disabled = true;
+    try { out.textContent = await sendReport(uid, slug, form); }
+    catch (err) { out.textContent = explain(err); }
+    finally { send.disabled = false; }
+  });
+  return form;
+}
+
+function storyCard(s, uid, reports) {
   const box = el('article', '', 'story-box');
   box.append(statusBar(s.status), el('h2', s.title), el('p', `${s.category}. Cel: ${s.goal.toLocaleString('pl-PL')} zł`));
   s.description.split('\n').forEach(t => box.append(el('p', t)));
   const link = el('a', 'Zobacz stronę historii', 'btn line small');
   link.href = 'historia.html#' + encodeURIComponent(s.slug);
   const verify = el('div', '', 'verify');
-  verify.append(el('h3', 'Zweryfikuj historię'),
-    el('p', 'Status: ' + (s.status === 'zweryfikowana' ? 'zweryfikowana' : 'niezweryfikowana'), 'state'),
-    el('p', 'Przed spotkaniem uprzedź, że przyjdziesz jako opiekun, żeby potwierdzić potrzebę pomocy i sporządzić raport.'),
-    el('p', 'Zdjęcia, nagrania i dokumenty zbieraj tylko za wcześniejszą zgodą.'),
-    el('p', 'Wysyłanie raportu w panelu jest w przygotowaniu. Nie wysyłaj materiałów w inny sposób bez uzgodnienia z administratorem.'));
+  verify.append(el('h3', 'Zweryfikuj historię'));
+  const last = reports?.find(r => r.story === s.slug && r.user_id === uid);
+  if (s.status === 'zweryfikowana') verify.append(el('p', 'Historia jest zweryfikowana. Dziękujemy.', 'state'));
+  else if (!reports) verify.append(el('p', 'Wysyłanie raportów nie jest jeszcze włączone w bazie.', 'state'));
+  else if (last?.status === 'oczekuje') verify.append(el('p', `Raport z ${day(last.visit_date)} wysłany. Czeka na decyzję administratora.`, 'state'));
+  else {
+    if (last?.status === 'odrzucony') verify.append(el('p', 'Poprzedni raport został odrzucony' + (last.admin_note ? `: ${last.admin_note}` : '.'), 'state'));
+    verify.append(el('p', 'Status: czeka na Twój raport', 'state'),
+      el('p', 'Przed spotkaniem uprzedź, że przyjdziesz jako opiekun, żeby potwierdzić potrzebę pomocy i sporządzić raport.'),
+      el('p', 'Zdjęcia, nagrania i dokumenty zbieraj tylko za wcześniejszą zgodą. W wersji testowej dodawaj wyłącznie przykładowe pliki.'),
+      reportForm(uid, s.slug));
+  }
   box.append(link, verify);
   return box;
+}
+
+/* podgląd plików raportu przez linki ważne godzinę */
+function media(paths, urls) {
+  const wrap = el('div', '', 'media');
+  if (!paths.length) wrap.append(el('p', 'Bez załączników.'));
+  paths.forEach((path, i) => {
+    const url = urls.get(path), ext = path.split('.').pop();
+    if (!url) { wrap.append(el('p', `Plik ${i + 1}: nie udało się otworzyć.`)); return; }
+    const link = el('a', `Otwórz plik ${i + 1} (${ext})`);
+    link.href = url; link.target = '_blank'; link.rel = 'noopener';
+    if (['jpg', 'png', 'webp'].includes(ext)) { const img = el('img'); img.src = url; img.alt = `Załącznik ${i + 1}`; wrap.append(img); }
+    if (['mp4', 'mov', 'webm'].includes(ext)) { const video = el('video'); video.src = url; video.controls = true; video.preload = 'metadata'; wrap.append(video); }
+    wrap.append(link);
+  });
+  return wrap;
 }
 
 let turn = 0;
@@ -192,11 +273,24 @@ async function load() {
   const failed = [requests, visible, publicList, reports].find(r => r.error);
   if (failed) { status.textContent = explain(failed.error); return; }
 
+  /* osobno, żeby reszta panelu działała także przed aktualizacją bazy */
+  const visits = await sb.from('guardian_reports').select('*, profiles(imie,nazwisko)').order('created_at', { ascending: false });
+  if (run !== turn) return;
+  const visitList = visits.error ? null : visits.data;
+  const urls = new Map();
+  const waiting = admin && visitList ? visitList.filter(r => r.status === 'oczekuje') : [];
+  const paths = waiting.flatMap(r => r.files);
+  if (paths.length) {
+    const { data } = await sb.storage.from('raporty').createSignedUrls(paths, 3600);
+    if (run !== turn) return;
+    (data || []).forEach(f => f.signedUrl && urls.set(f.path, f.signedUrl));
+  }
+
   const mine = visible.data.filter(s => s.guardian_id === uid);
   $('#guard-tab').hidden = !mine.length;
   for (const [k, v] of [['Imię i nazwisko', `${me.imie} ${me.nazwisko}`], ['E-mail', me.email], ['Telefon', me.telefon], ['Miejscowość', me.miasto],
     ['Rola', admin ? 'Administrator' : mine.length ? 'Opiekun historii (Anioł)' : 'Użytkownik']]) $('#me').append(el('dt', k), el('dd', v));
-  $('#my-stories').append(...(mine.length ? mine.map(storyCard) : [el('p', 'Nie masz jeszcze historii pod opieką.')]));
+  $('#my-stories').append(...(mine.length ? mine.map(s => storyCard(s, uid, visitList)) : [el('p', 'Nie masz jeszcze historii pod opieką.')]));
 
   const select = $('#f-aniol [name=story]'), chosen = select.value;
   select.replaceChildren(new Option('Wybierz historię', ''), ...publicList.data.filter(s => !s.has_guardian).map(s => new Option(s.title, s.slug)));
@@ -215,6 +309,17 @@ async function load() {
     lines: [r.motywacja, `${r.profiles.email}, ${r.profiles.telefon}, ${r.profiles.miasto}`, 'Przyjęty opiekun zobaczy pełny opis tej historii.'],
     actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_angel', { p_id: r.id, p_accept: false })]]
   })));
+  if (!visitList) $('#admin-work').append(el('h2', 'Raporty opiekunów'), el('p', 'Uruchom w Supabase nowy plik wszystko.sql, żeby włączyć raporty.'));
+  else section('#admin-work', 'Raporty opiekunów', waiting.map(r => {
+    const extra = el('div'), label = el('label', 'Powód odrzucenia (zobaczy go opiekun)'), note = el('input');
+    note.maxLength = 500;
+    label.append(note);
+    extra.append(media(r.files, urls), label);
+    return { head: `${r.profiles.imie} ${r.profiles.nazwisko}: ${titleOf(r.story)}`,
+      lines: [`Wizyta: ${day(r.visit_date)}. Zgoda na spotkanie i materiały potwierdzona przez opiekuna.`, r.opis, 'Po zatwierdzeniu historia, opis i zbiórka staną się publiczne. Załączniki zostają prywatne.'],
+      extra,
+      actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_report', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_report', { p_id: r.id, p_accept: false, p_note: note.value })]] };
+  }));
   section('#admin-work', 'Zgłoszone osoby', reports.data.map(r => ({
     head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`, 'Po dodaniu historii w formularzu niżej oznacz zgłoszenie jako obsłużone.'],
     actions: [['Obsłużone', 'yes', () => sb.from('reports').update({ status: 'zatwierdzone' }).eq('id', r.id)], ['Odrzuć', '', () => sb.from('reports').update({ status: 'odrzucone' }).eq('id', r.id)]]
