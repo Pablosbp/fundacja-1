@@ -58,10 +58,21 @@ onSubmit('#f-logowanie', async (d, form) => {
   location.hash = 'konto';
 });
 
+/* pole „Inna osoba” pokazuje dodatkowe pytanie */
+const relacja = $('#f-zgloszenie [name=relacja]'), relacjaInna = $('#relacja-inna');
+relacja.addEventListener('change', () => {
+  const other = relacja.value === 'inne';
+  relacjaInna.hidden = !other;
+  relacjaInna.querySelector('input').required = other;
+});
 onSubmit('#f-zgloszenie', async (d, form) => {
-  const { error } = await sb.from('reports').insert({ imie: d.imie, kontakt: d.kontakt, miejsce: d.miejsce, rodzaj: d.rodzaj, opis: d.opis });
+  if (!logged) return 'Zaloguj się, aby zgłosić osobę.';
+  const who = d.relacja === 'inne' ? (d.relacja_inna || '').trim() : d.relacja;
+  if (!who) return 'Napisz, kim jesteś dla tej historii.';
+  const { error } = await sb.from('reports').insert({ imie: d.imie, kontakt: d.kontakt, miejsce: d.miejsce, rodzaj: d.rodzaj, opis: d.opis, relacja: who });
   if (error) throw error;
   form.reset();
+  relacjaInna.hidden = true;
   return 'Dziękujemy. Zgłoszenie zostało wysłane do weryfikacji.';
 });
 
@@ -108,6 +119,8 @@ function route() {
   if (!views.includes(id)) id = views[0];
   $$('.view').forEach(v => v.classList.toggle('on', v.id === id));
   $('.tabs.guest').hidden = logged;
+  $('#f-zgloszenie').hidden = !logged;
+  $('#zgloszenie-gate').hidden = logged;
   $('.tabs.member').hidden = !logged;
   const tab = id === 'aniol' && logged ? 'opiekun' : id;
   $$('.tabs a').forEach(a => a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -339,6 +352,10 @@ async function load() {
   const admin = me.role === 'admin' && me.approved;
   $('#admin-tab').hidden = !admin;
   for (const name of ['imie', 'nazwisko', 'telefon', 'miasto']) $(`#f-dane [name=${name}]`).value = me[name];
+  /* dane do zgłoszenia podpowiadamy z konta */
+  const rep = $('#f-zgloszenie');
+  if (!rep.imie.value) rep.imie.value = me.imie;
+  if (!rep.kontakt.value) rep.kontakt.value = me.email;
 
   const [requests, visible, publicList, reports] = await Promise.all([
     sb.from('angel_requests').select('*, profiles(imie,nazwisko,email,telefon,miasto)').order('created_at', { ascending: false }),
@@ -439,7 +456,7 @@ async function load() {
       actions: [['Zatwierdź', 'yes', () => sb.rpc('decide_report', { p_id: r.id, p_accept: true })], ['Odrzuć', '', () => sb.rpc('decide_report', { p_id: r.id, p_accept: false, p_note: note.value })]] };
   }));
   section('#admin-work', 'Zgłoszone osoby', reports.data.map(r => ({
-    head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}`, 'Historia z tego zgłoszenia czeka w sekcji Historie jako niezweryfikowana i ukryta. Ustaw tam cel i zaznacz „Widoczna na stronie”, potem kliknij Obsłużone.'],
+    head: `${r.rodzaj}: ${r.miejsce}`, lines: [r.opis, `Zgłasza: ${r.imie}, ${r.kontakt}. Kim jest dla tej osoby: ${r.relacja || 'nie podano'}`, 'Historia z tego zgłoszenia czeka w sekcji Historie jako niezweryfikowana i ukryta. Ustaw tam cel i zaznacz „Widoczna na stronie”, potem kliknij Obsłużone.'],
     actions: [['Obsłużone', 'yes', () => sb.from('reports').update({ status: 'zatwierdzone' }).eq('id', r.id)], ['Odrzuć', '', () => sb.from('reports').update({ status: 'odrzucone' }).eq('id', r.id)]]
   })));
   section('#admin-work', 'Historie', visible.data.map(s => {

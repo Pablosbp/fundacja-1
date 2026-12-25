@@ -33,9 +33,12 @@
 <form id="f-logowanie"><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Hasło<input name="haslo" type="password" required autocomplete="current-password"></label>
 <button class="btn solid">Zaloguj →</button><p class="done" role="status"></p><p class="hint">Nie masz konta? <a href="#rejestracja">Zarejestruj się</a></p></form></section>
 
-<section class="view" id="zgloszenie"><h1>Zgłoś <em>osobę</em></h1><p class="intro">Konto nie jest potrzebne. Jeśli czyjeś życie lub zdrowie jest zagrożone, zadzwoń pod <a href="tel:112"><b>112</b></a>.</p>
-<form id="f-zgloszenie">
+<section class="view" id="zgloszenie"><h1>Zgłoś <em>osobę</em></h1><p class="intro">Jeśli czyjeś życie lub zdrowie jest zagrożone, zadzwoń pod <a href="tel:112"><b>112</b></a>.</p>
+<div class="gate" id="zgloszenie-gate" hidden><p>Zgłosić osobę potrzebującą mogą tylko zalogowani użytkownicy. Dzięki temu wiemy, kto zgłasza, i chronimy osoby w potrzebie przed nadużyciami.</p><p class="actions-row"><a class="btn solid" href="#rejestracja">Załóż konto</a><a class="btn line" href="#logowanie">Zaloguj się</a></p></div>
+<form id="f-zgloszenie" hidden>
 <label>Twoje imię<input name="imie" type="text" required maxlength="80"></label><label>Twój telefon lub e-mail<input name="kontakt" type="text" required minlength="3" maxlength="120"></label>
+<label>Kim jesteś dla tej historii?<select name="relacja" required><option value="">Wybierz</option><option>Rodzina</option><option>Znajomy</option><option value="inne">Inna osoba (napisz, kim jesteś)</option></select></label>
+<label id="relacja-inna" hidden>Napisz nam, kim jesteś dla tej historii<input name="relacja_inna" type="text" maxlength="80"></label>
 <label>Gdzie można spotkać tę osobę?<input name="miejsce" type="text" required maxlength="200"></label>
 <label>Jakiej pomocy potrzebuje?<select name="rodzaj" required><option value="">Wybierz</option><option>Żywność</option><option>Ubrania</option><option>Schronienie</option><option>Rozmowa i towarzystwo</option><option>Inne</option></select></label>
 <label class="full">Krótki opis<textarea name="opis" rows="4" maxlength="600" required></textarea><small>Nie podawaj informacji o zdrowiu ani innych wrażliwych danych.</small></label>

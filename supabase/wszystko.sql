@@ -21,6 +21,10 @@ create table if not exists public.reports (
   status text not null default 'nowe' check (status in ('nowe','zweryfikowane','zatwierdzone','odrzucone')),
   verified_by uuid references public.profiles(id) on delete set null
 );
+-- zgłaszać mogą tylko zalogowani; zapisujemy, kto zgłosił i kim jest dla tej osoby
+alter table public.reports add column if not exists relacja text not null default '' check (char_length(relacja) <= 80);
+alter table public.reports add column if not exists user_id uuid default auth.uid() references public.profiles(id) on delete set null;
+
 create table if not exists public.stories (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
@@ -104,7 +108,7 @@ alter table public.story_guardians enable row level security;
 
 revoke all on public.profiles, public.reports, public.stories, public.angel_requests, public.story_guardians from anon, authenticated;
 grant select on public.profiles, public.reports, public.stories, public.angel_requests, public.story_guardians to authenticated;
-grant insert (imie, kontakt, miejsce, rodzaj, opis) on public.reports to anon, authenticated;
+grant insert (imie, kontakt, miejsce, rodzaj, opis, relacja) on public.reports to authenticated;
 grant update (status) on public.reports to authenticated;
 grant insert (public_title, public_summary, title, category, lead, description, goal, ends_on) on public.stories to authenticated;
 grant insert (story, motywacja) on public.angel_requests to authenticated;
@@ -120,7 +124,8 @@ drop policy if exists "Anioł widzi nowe i swoje, administrator wszystko" on pub
 drop policy if exists "Anioł weryfikuje" on public.reports;
 drop policy if exists "administrator zatwierdza" on public.reports;
 drop policy if exists "administrator czyta" on public.reports;
-create policy "każdy może zgłosić" on public.reports for insert to anon, authenticated with check (status = 'nowe' and verified_by is null);
+create policy "każdy może zgłosić" on public.reports for insert to authenticated
+  with check (status = 'nowe' and verified_by is null and user_id = auth.uid() and char_length(relacja) between 1 and 80);
 create policy "administrator czyta" on public.reports for select to authenticated using (public.is_admin());
 create policy "administrator zatwierdza" on public.reports for update to authenticated using (public.is_admin()) with check (public.is_admin());
 

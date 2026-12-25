@@ -48,3 +48,4 @@ small{font-weight:400;color:var(--muted)}
 .badge.on{background:#1f9d55}
 @keyframes pulse{50%{opacity:.25;transform:scale(.7)}}
 @media(prefers-reduced-motion:reduce){.badge::before{animation:none}}
+.gate{background:#0b1320;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:12px}.gate[hidden],#relacja-inna[hidden],#f-zgloszenie[hidden]{display:none}.gate p{margin-bottom:8px}
