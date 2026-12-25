@@ -1,0 +1,8 @@
+.all-stories{padding-top:18px;padding-bottom:40px}
+.all-stories h1{font:400 40px/1.05 H,cursive;margin:6px 0 14px}
+.all-stories .filters{margin-bottom:12px}
+.search input{width:100%;max-width:420px;min-height:46px;border-radius:99px;border:1px solid #ffffff40;background:#0b1320;color:#fff;font:400 16px B,sans-serif;padding:8px 18px}
+.count{color:var(--muted);margin:12px 0}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1000px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.grid .card{flex:none;width:auto}

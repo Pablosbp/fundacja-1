@@ -30,47 +30,29 @@ function go(i) {
   track.scrollTo({ left: cards[index].offsetLeft - cards[0].offsetLeft });
   mark();
 }
-function card(s) {
-  const li = el('li', 'card'), image = safeImage(s.image);
-  if (image) { const img = el('img'); img.src = image; img.alt = ''; li.append(img); }
-  else { const ph = el('div', 'no-photo'); ph.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>'; li.append(ph); }
-  if (s.demo) li.append(el('span', 'pill', 'Dane demonstracyjne'));
-  const chip = liveChip(s);
-  if (chip) li.append(chip);
-  const ac = angelChip(s);
-  if (ac) li.append(ac);
-  const body = el('div'), more = el('a', 'more', 'Czytaj więcej →');
-  more.href = 'historia.html#' + encodeURIComponent(s.slug);
-  more.append(el('span', 'sr', ': ' + s.title));
-  body.append(statusBar(s.status), el('h3', '', s.title), el('p', '', s.lead), more);
-  li.append(body);
-  return li;
-}
-/* baner „Nasze Anioły”: ostatni element karuzeli, prowadzi do listy Aniołów */
-function angelsCard() {
-  const li = el('li', 'card angels-card');
-  li.innerHTML = '<svg class="ac-wings" aria-hidden="true"><use href="#wings"/></svg>';
-  const body = el('div'), n = angels.length;
-  const count = n ? `${n} ${n === 1 ? 'Anioł' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'Anioły' : 'Aniołów')}, którzy pomagają` : 'Ludzie, którzy pomagają';
-  const faces = el('span', 'ac-faces');
-  angels.slice(0, 5).forEach((a, i) => {
+const card = storyCard;
+/* na stronie głównej karuzela pokazuje 3 najnowsze historie, reszta jest pod „Zobacz wszystko” */
+const SHOWN = 3;
+/* baner „Nasze Anioły” pod karuzelą: liczba Aniołów, awatary, link do listy */
+function renderAnglesBanner() {
+  const box = $('#cb-angels-body'), n = angels.length;
+  const word = n === 1 ? 'Anioł' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'Anioły' : 'Aniołów');
+  $('#cb-count').textContent = n ? `${n} ${word}, którzy pomagają` : 'Ludzie, którzy pomagają';
+  const faces = $('#cb-faces'); faces.replaceChildren();
+  angels.slice(0, 6).forEach((a, i) => {
     const f = el('i', 'ac-face', (a.name || 'A').trim().charAt(0).toUpperCase());
-    f.style.zIndex = 10 - i;
-    f.title = a.name;
+    f.title = a.name; f.style.zIndex = 10 - i;
     if (a.online) f.append(el('b', 'dot on'));
     faces.append(f);
   });
-  if (n > 5) faces.append(el('i', 'ac-face more-n', '+' + (n - 5)));
-  const more = el('a', 'more', 'Zobacz wszystkich →');
-  more.href = 'aniolowie.html';
-  body.append(el('h3', '', 'NASZE ANIOŁY'), el('p', '', count), faces, more);
-  li.append(body);
-  return li;
+  if (n > 6) faces.append(el('i', 'ac-face more-n', '+' + (n - 6)));
 }
 function render(filter) {
-  cards = [...all.filter(s => !filter || s.status === filter).map(card), angelsCard()];
+  cards = all.filter(s => !filter || s.status === filter).slice(0, SHOWN).map(card);
+  $('#see-all').hidden = all.length <= SHOWN;
+  $('#see-all').href = 'wszystkie-historie.html' + (filter ? '#' + filter : '');
   track.replaceChildren(...cards);
-  $('.empty').hidden = cards.length > 1;
+  $('.empty').hidden = cards.length > 0;
   dots.replaceChildren(...cards.map((_, i) => {
     const d = el('button');
     d.setAttribute('aria-label', `Historia ${i + 1}`);
@@ -86,4 +68,4 @@ $$('[data-filter]').forEach(b => b.addEventListener('click', () => {
 $('.slider>.prev').addEventListener('click', () => go(index - 1));
 $('.slider>.next').addEventListener('click', () => go(index + 1));
 track.addEventListener('scrollend', () => { index = Math.round(track.scrollLeft / step()); mark(); });
-Promise.all([loadStories(), loadAngelsList()]).then(([{ stories }, list]) => { all = stories; angels = list; render($('[data-filter][aria-pressed=true]').dataset.filter); });
+Promise.all([loadStories(), loadAngelsList()]).then(([{ stories }, list]) => { all = stories.slice().reverse(); angels = list; renderAnglesBanner(); render($('[data-filter][aria-pressed=true]').dataset.filter); });

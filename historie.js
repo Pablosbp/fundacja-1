@@ -72,3 +72,23 @@ function liveChip(s) {
   else chip.title = 'Transmisja nie trwa teraz';
   return chip;
 }
+
+/* karta historii: strona główna i lista wszystkich historii */
+const h = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+function storyCard(s) {
+  const li = h('li', 'card'), image = safeImage(s.image);
+  if (image) { const img = h('img'); img.src = image; img.alt = ''; li.append(img); }
+  else { const ph = h('div', 'no-photo'); ph.innerHTML = '<svg aria-hidden="true"><use href="#logo"/></svg>'; li.append(ph); }
+  if (s.demo) li.append(h('span', 'pill', 'Dane demonstracyjne'));
+  const chip = liveChip(s);
+  if (chip) li.append(chip);
+  const ac = angelChip(s);
+  if (ac) li.append(ac);
+  const body = h('div'), more = h('a', 'more', 'Czytaj więcej →');
+  more.href = 'historia.html#' + encodeURIComponent(s.slug);
+  more.append(h('span', 'sr', ': ' + s.title));
+  body.append(statusBar(s.status), h('h3', '', s.title), h('p', '', s.lead), more);
+  li.append(body);
+  return li;
+}
+
