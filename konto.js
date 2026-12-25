@@ -190,12 +190,12 @@ function reportForm(uid, slug) {
   const consent = el('label', '', 'check'), tick = document.createElement('input');
   Object.assign(tick, { type: 'checkbox', name: 'consent', required: true });
   consent.append(tick, el('span', 'Osoba lub rodzina wiedziała o wizycie i zgodziła się na spotkanie oraz na zebranie tych materiałów.'));
-  const out = el('p', '', 'done'), send = el('button', 'Wyślij raport', 'btn solid');
+  const out = el('p', '', 'done'), send = el('button', 'Wyślij raport ze spotkania', 'btn solid');
   out.setAttribute('role', 'status');
   form.append(
-    field('Data wizyty', 'input', { type: 'date', name: 'visit_date', required: true, max: today }),
-    field('Opis wizyty: co widziałeś i jaka pomoc jest potrzebna', 'textarea', { name: 'opis', rows: 5, required: true, maxLength: 4000 }),
-    field('Zdjęcia, filmy lub dokumenty PDF (do 10 plików, każdy do 50 MB)', 'input', { type: 'file', name: 'pliki', multiple: true, accept: Object.keys(FILE_TYPES).join(',') }),
+    field('Data spotkania', 'input', { type: 'date', name: 'visit_date', required: true, max: today }),
+    field('Uwagi i notatka ze spotkania: co widziałeś i jaka pomoc jest potrzebna', 'textarea', { name: 'opis', rows: 5, required: true, maxLength: 4000 }),
+    field('Zdjęcia, filmy lub dokumenty PDF jako pliki (do 10 plików, każdy do 50 MB)', 'input', { type: 'file', name: 'pliki', multiple: true, accept: Object.keys(FILE_TYPES).join(',') }),
     consent, send, out);
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -226,14 +226,14 @@ const liveName = r => `${r.profiles?.imie || ''} ${r.profiles?.nazwisko || ''}`.
 
 /* blok w panelu Anioła; odtwarzamy go tylko wtedy, gdy zmienił się stan, żeby nie kasować zaznaczonej zgody */
 function liveBox(slug, uid) {
-  const box = el('div', '', 'verify live');
+  const box = el('div', '', 'live');
   let last = null;
   const render = force => {
     const mine = (liveRows || []).find(r => r.story === slug && r.user_id === uid && ['prosba', 'na_zywo'].includes(r.status));
     const sig = liveRows === null ? 'brak' : mine ? `${mine.id}:${mine.status}` : 'wolne';
     if (sig === last && !force) return;
     last = sig;
-    box.replaceChildren(el('h3', 'STREET LIVE'));
+    box.replaceChildren(el('h3', 'STREET LIVE'), el('p', 'Najszybsza droga do weryfikacji', 'state'));
     if (liveRows === null) { box.append(el('p', 'Street Live będzie dostępny po aktualizacji bazy.', 'state')); return; }
     if (!mine) {
       const form = el('form'), tick = document.createElement('input'), label = el('label', '', 'check'), go = el('button', 'Poproś o transmisję na żywo', 'btn solid');
@@ -246,7 +246,7 @@ function liveBox(slug, uid) {
         if (error) $('#status').textContent = explain(error);
         await refreshLive(true);
       });
-      box.append(el('p', 'Za zgodą osoby potrzebującej możesz wejść na żywo prosto z miejsca spotkania, porozmawiać z nami i zweryfikować historię tego samego dnia.'),
+      box.append(el('p', 'Za zgodą osoby potrzebującej wejdź na żywo prosto z miejsca spotkania, porozmawiaj z nami i zweryfikuj historię nawet tego samego dnia. Zacznij od zapytania osoby o zgodę: to Twoja najważniejsza rola jako Anioła.'),
         el('p', 'TikTok LIVE jest publiczny. Najpierw ustal zgodę z osobą na miejscu i nie pokazuj twarzy dzieci, adresu ani dokumentów bez wyraźnej zgody.'), form);
     } else if (mine.status === 'prosba') {
       box.append(el('p', 'Prośba wysłana. Czekaj, aż administrator rozpocznie transmisję. Ten ekran odświeży się sam.', 'state'),
@@ -284,13 +284,14 @@ function storyCard(s, uid, reports) {
   else {
     if (last?.status === 'odrzucony') verify.append(el('p', 'Poprzedni raport został odrzucony' + (last.admin_note ? `: ${last.admin_note}` : '.'), 'state'));
     verify.append(el('p', 'Status: czeka na Twój raport', 'state'),
+      el('h4', 'Raport ze spotkania'),
       el('p', 'Przed spotkaniem uprzedź, że przyjdziesz jako opiekun, żeby potwierdzić potrzebę pomocy i sporządzić raport.'),
       el('p', 'Zdjęcia, nagrania i dokumenty zbieraj tylko za wcześniejszą zgodą. W wersji testowej dodawaj wyłącznie przykładowe pliki.'),
       reportForm(uid, s.slug));
   }
   if (s.guardian_id !== uid) verify.replaceChildren(el('h3', 'Jesteś dodatkowym Aniołem tej historii'),
     el('p', 'Weryfikację prowadzi pierwszy Anioł. Ty możesz prowadzić transmisję STREET LIVE podczas spotkania.'));
-  box.append(link, verify, liveBox(s.slug, uid));
+  box.append(link, liveBox(s.slug, uid), verify);
   return box;
 }
 
